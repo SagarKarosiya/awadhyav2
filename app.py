@@ -58,9 +58,7 @@ def add_security_headers(response):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    response.headers.setdefault(
-        "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
-    )
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
     return response
 
 
@@ -69,12 +67,50 @@ def home():
     return render_template("index.html")
 
 
-@app.route("/contact", methods=["POST"])
+@app.route("/about")
+def about():
+    return render_template("about.html")
+
+
+@app.route("/departments")
+def departments():
+    return render_template("departments.html")
+
+
+@app.route("/departments/intelligence")
+def intelligence():
+    return render_template("department_detail.html", department="intelligence")
+
+
+@app.route("/departments/security")
+def security():
+    return render_template("department_detail.html", department="security")
+
+
+@app.route("/departments/interactive")
+def interactive():
+    return render_template("department_detail.html", department="interactive")
+
+
+@app.route("/projects")
+def projects():
+    return render_template("projects.html")
+
+
+@app.route("/services")
+def services():
+    return render_template("services.html")
+
+
+@app.route("/contact", methods=["GET", "POST"])
 def contact():
+    if request.method == "GET":
+        return render_template("contact.html")
+
     # Simple honeypot field to deter basic automated spam.
     if request.form.get("website", "").strip():
         flash("Thank you. Your message has been received.", "success")
-        return redirect(url_for("home") + "#contact")
+        return redirect(url_for("contact"))
 
     name = request.form.get("name", "").strip()
     email = request.form.get("email", "").strip()
@@ -83,15 +119,15 @@ def contact():
 
     if not all([name, email, subject, message]):
         flash("Please complete all fields before submitting.", "error")
-        return redirect(url_for("home") + "#contact")
+        return redirect(url_for("contact"))
 
     if len(name) > 100 or len(email) > 254 or len(subject) > 150 or len(message) > 5000:
         flash("One or more fields exceed the allowed length.", "error")
-        return redirect(url_for("home") + "#contact")
+        return redirect(url_for("contact"))
 
     if "@" not in email or "." not in email.rsplit("@", 1)[-1]:
         flash("Please enter a valid email address.", "error")
-        return redirect(url_for("home") + "#contact")
+        return redirect(url_for("contact"))
 
     db = get_db()
     db.execute(
@@ -100,13 +136,13 @@ def contact():
     )
     db.commit()
     flash("Your inquiry has been submitted. Thank you for contacting AWADHYA.", "success")
-    return redirect(url_for("home") + "#contact")
+    return redirect(url_for("contact"))
 
 
 @app.errorhandler(413)
 def too_large(error):
     flash("Your submission is too large. Please shorten your message.", "error")
-    return redirect(url_for("home") + "#contact")
+    return redirect(url_for("contact"))
 
 
 @app.route("/health")
@@ -115,5 +151,4 @@ def health():
 
 
 if __name__ == "__main__":
-    #app.run(debug=os.environ.get("FLASK_DEBUG") == "1")
     app.run(host="0.0.0.0", port=10000)

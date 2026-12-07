@@ -1,58 +1,49 @@
-# AWADHYA Official Website — Version 1.0
+# AWADHYA Website
 
-A responsive Flask website foundation for AWADHYA, with a custom homepage, department profiles, project showcase, services section and a contact form backed by SQLite.
+Flask website for AWADHYA, an independent technology and creative studio.
 
-## Requirements
-- Python 3.10+
-- pip
+## Current structure
 
-## Run locally (Windows PowerShell)
+- `app.py` — Flask routes and contact inquiry handling
+- `templates/` — shared layout and individual website pages
+- `static/css/style.css` — site styling and responsive layouts
+- `static/js/main.js` — mobile navigation and footer year
+- `instance/` — local SQLite database location (created when the app runs)
 
-```powershell
-cd awadhya_official_website
-py -m venv .venv
-.venv\Scripts\Activate.ps1
+## Pages
+
+- `/` — Home
+- `/about` — About AWADHYA
+- `/departments` — Department overview
+- `/departments/intelligence` — AWADHYA Intelligence
+- `/departments/security` — AWADHYA Security
+- `/departments/interactive` — AWADHYA Interactive
+- `/projects` — Project overview
+- `/services` — Services
+- `/contact` — Contact form
+- `/health` — Health check
+
+## Run locally
+
+```bash
+python -m venv .venv
+```
+
+Activate the environment, then install dependencies:
+
+```bash
 pip install -r requirements.txt
-$env:FLASK_DEBUG="1"
 python app.py
 ```
 
-Open http://127.0.0.1:5000
+Open `http://127.0.0.1:10000`.
 
-If PowerShell blocks activation, run:
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.venv\Scripts\Activate.ps1
-```
+## Deployment notes
 
-## Run locally (macOS/Linux)
+The production environment must define a strong, unique `SECRET_KEY`. Do not use the development fallback in a public deployment. Configure `DATABASE_PATH` to a persistent location if SQLite is used on the hosting provider, and ensure that location is backed by persistent storage. The contact form stores inquiries in SQLite; it does not currently send email notifications or provide an admin dashboard.
 
-```bash
-cd awadhya_official_website
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-FLASK_DEBUG=1 python app.py
-```
+## V2.1 homepage refinement
 
-## What is included
-- Responsive single-page company website
-- AWADHYA Intelligence, Security and Interactive departments
-- About, projects, services and contact sections
-- Contact form with server-side validation, CSRF protection and basic honeypot
-- SQLite inquiry storage in `instance/awadhya.db`
-- Basic security headers and `/health` endpoint
-- Render-ready `Procfile`
+This update refines the homepage hero, information hierarchy, department previews, project cards and collaboration section. It retains the existing Flask routes, shared base template, contact form flow and visual identity. No database schema changes are included.
 
-## Before deployment
-1. Set a strong, unique `SECRET_KEY` environment variable.
-2. Set `FLASK_ENV=production`.
-3. Configure persistent storage for SQLite, or migrate to managed PostgreSQL before scaling.
-4. Connect a custom domain when ready.
-5. Replace the sample project descriptions and confirm all public company/legal details before publishing.
-
-## Important notes
-- The default secret key is for local development only. Never deploy with it.
-- SQLite is suitable for this initial single-instance prototype. For production workloads and multiple instances, use managed PostgreSQL and a persistent database connection strategy.
-- Contact form submissions are saved locally in SQLite; no email notification is configured yet.
-- This starter does not yet include an admin dashboard, authentication for staff, analytics, or a blog CMS. Those can be added in the next phase.
+The ZIP distribution intentionally does not include `instance/awadhya.db`. Preserve and back up your existing production database separately before replacing application files.
