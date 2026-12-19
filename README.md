@@ -47,4 +47,4 @@ The production environment must define a strong, unique `SECRET_KEY`. Do not use
 This update refines the homepage hero, information hierarchy, department previews, project cards and collaboration section. It retains the existing Flask routes, shared base template, contact form flow and visual identity. No database schema changes are included.
 
 The ZIP distribution intentionally does not include `instance/awadhya.db`. Preserve and back up your existing production database separately before replacing application files.
-### https://awadhya.com/
+### https://awadhya.com
