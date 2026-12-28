@@ -3,7 +3,7 @@ from pathlib import Path
 from flask import Flask, render_template, request, redirect, url_for, flash, g, session, abort, Response
 from werkzeug.security import check_password_hash
 from functools import wraps
-import secrets, csv, io
+import secrets, csv, io, json, re
 from flask_wtf.csrf import CSRFProtect
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -61,6 +61,38 @@ def init_db():
     columns={row['name'] for row in db.execute('PRAGMA table_info(inquiries)').fetchall()}
     if 'status' not in columns:
         db.execute("ALTER TABLE inquiries ADD COLUMN status TEXT NOT NULL DEFAULT 'New'")
+    db.execute('''CREATE TABLE IF NOT EXISTS site_content (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        content_type TEXT NOT NULL,
+        slug TEXT NOT NULL,
+        title TEXT NOT NULL,
+        data TEXT NOT NULL,
+        published INTEGER NOT NULL DEFAULT 1,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        UNIQUE(content_type, slug)
+    )''')
+    db.execute('''CREATE TABLE IF NOT EXISTS job_listings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        team TEXT NOT NULL,
+        job_type TEXT NOT NULL,
+        location TEXT DEFAULT 'Remote / India',
+        description TEXT NOT NULL,
+        requirements TEXT DEFAULT '',
+        deadline TEXT DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'Draft',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )''')
+    # Seed content once. Existing records are never overwritten on deployment.
+    for slug, item in PROJECTS.items():
+        db.execute('INSERT OR IGNORE INTO site_content(content_type,slug,title,data,published,sort_order) VALUES(?,?,?,?,1,0)',
+                   ('project', slug, item.get('title', slug), json.dumps(item)))
+    for slug, item in SERVICES.items():
+        db.execute('INSERT OR IGNORE INTO site_content(content_type,slug,title,data,published,sort_order) VALUES(?,?,?,?,1,0)',
+                   ('service', slug, item.get('title', slug), json.dumps(item)))
+    for slug, item in DIVISIONS.items():
+        db.execute('INSERT OR IGNORE INTO site_content(content_type,slug,title,data,published,sort_order) VALUES(?,?,?,?,1,0)',
+                   ('department', slug, item.get('name', slug), json.dumps(item)))
     db.commit()
 
 
@@ -88,38 +120,36 @@ def home(): return render_template('index.html')
 @app.route('/about')
 def about(): return render_template('about.html')
 @app.route('/departments')
-def departments(): return render_template('departments.html')
+def departments():
+    return render_template('departments.html', divisions=content_rows('department', True))
 @app.route('/<slug>')
 def division_page(slug):
-    if slug not in DIVISIONS: return render_template('404.html'),404
-    return render_template('division.html', division=DIVISIONS[slug], slug=slug)
+    division=content_rows('department', True).get(slug)
+    if not division: return render_template('404.html'),404
+    return render_template('division.html', division=division, slug=slug)
 @app.route('/departments/<slug>')
 def legacy_division(slug):
     if slug not in DIVISIONS: return render_template('404.html'),404
     return redirect(url_for('division_page',slug=slug),301)
 @app.route('/projects')
-def projects(): return render_template('projects.html', projects=PROJECTS)
+def projects(): return render_template('projects.html', projects=content_rows('project', True))
 @app.route('/projects/<project_id>')
 def project_detail(project_id):
-    project=PROJECTS.get(project_id)
+    project=content_rows('project', True).get(project_id)
     if not project: return render_template('404.html'),404
     return render_template('project_detail.html', project=project, project_id=project_id)
 @app.route('/services')
-def services(): return render_template('services.html', services=SERVICES)
+def services(): return render_template('services.html', services=content_rows('service', True))
 @app.route('/services/<service_id>')
 def service_detail(service_id):
-    service=SERVICES.get(service_id)
+    service=content_rows('service', True).get(service_id)
     if not service: return render_template('404.html'),404
     return render_template('service_detail.html', service=service, service_id=service_id)
 @app.route('/careers', methods=['GET'])
 def careers():
-    # No live vacancies are published until AWADHYA formally opens a role.
-    current_opportunities = []
-    upcoming_opportunities = [
-        {'title':'Software Development Intern','team':'AWADHYA Custom Software','type':'Future opportunity','description':'Potential internship pathway for candidates interested in web, desktop and application development.'},
-        {'title':'AI / Machine Learning Intern','team':'AWADHYA Intelligence','type':'Future opportunity','description':'Potential internship pathway focused on applied AI, machine learning and data-driven prototypes.'},
-        {'title':'Creative 3D & Game Development Intern','team':'AWADHYA Interactive','type':'Future opportunity','description':'Potential internship pathway for game development, real-time 3D and interactive experiences.'}
-    ]
+    db=get_db()
+    current_opportunities=[dict(r) for r in db.execute("SELECT * FROM job_listings WHERE status='Published' ORDER BY id DESC").fetchall()]
+    upcoming_opportunities=[]
     return render_template('careers.html', current_opportunities=current_opportunities, upcoming_opportunities=upcoming_opportunities)
 
 @app.route('/careers/apply', methods=['POST'])
@@ -271,6 +301,178 @@ def admin_export_csv():
     writer.writerow(['ID','Name','Email','Subject','Message','Department','Status','Received'])
     for row in rows: writer.writerow([row[k] for k in ('id','name','email','subject','message','division','status','created_at')])
     return Response('﻿'+output.getvalue(), mimetype='text/csv', headers={'Content-Disposition':'attachment; filename=awadhya-enquiries.csv'})
+
+
+def slugify(value):
+    value = re.sub(r'[^a-z0-9]+', '-', value.lower()).strip('-')
+    return value[:80] or secrets.token_hex(4)
+
+def content_rows(kind, published_only=False):
+    sql = 'SELECT * FROM site_content WHERE content_type=?'
+    params = [kind]
+    if published_only:
+        sql += ' AND published=1'
+    sql += ' ORDER BY sort_order, id'
+    rows = get_db().execute(sql, params).fetchall()
+    result = {}
+    for row in rows:
+        try:
+            data = json.loads(row['data'])
+            data['title'] = row['title']
+            result[row['slug']] = data
+        except (ValueError, TypeError):
+            continue
+    return result
+
+def content_form_data(kind):
+    title = request.form.get('title', '').strip()[:160]
+    description = request.form.get('description', '').strip()[:3000]
+    department = request.form.get('department', 'AWADHYA').strip()[:100]
+    slug = slugify(request.form.get('slug', '') or title)
+    status = request.form.get('status', 'In development').strip()[:80]
+    if not title or not description:
+        return None, 'Title and description are required.'
+    if kind == 'project':
+        data = {'title': title, 'department': department, 'slug': slugify(request.form.get('department_slug', '')),
+                'status': status, 'status_key': slugify(status), 'description': description,
+                'overview': request.form.get('overview', '').strip()[:5000],
+                'highlights': [x.strip() for x in request.form.get('highlights', '').splitlines() if x.strip()][:30]}
+    elif kind == 'service':
+        data = {'title': title, 'department': department, 'slug': slugify(request.form.get('department_slug', '')),
+                'description': description,
+                'deliverables': [x.strip() for x in request.form.get('deliverables', '').splitlines() if x.strip()][:30]}
+    else:
+        return None, 'Unsupported content type.'
+    return (slug, title, data), None
+
+@app.route('/admin/manage/<kind>')
+@admin_required
+def admin_manage(kind):
+    if kind not in ('project', 'service', 'department'):
+        abort(404)
+    rows = get_db().execute('SELECT * FROM site_content WHERE content_type=? ORDER BY id DESC', (kind,)).fetchall()
+    return render_template('admin_content_list.html', kind=kind, rows=rows, label=kind.title()+'s')
+
+@app.route('/admin/manage/<kind>/new', methods=['GET','POST'])
+@app.route('/admin/manage/<kind>/<slug>/edit', methods=['GET','POST'])
+@admin_required
+def admin_content_edit(kind, slug=None):
+    if kind not in ('project', 'service'):
+        abort(404)
+    db = get_db()
+    existing = db.execute('SELECT * FROM site_content WHERE content_type=? AND slug=?', (kind, slug)).fetchone() if slug else None
+    if slug and not existing:
+        abort(404)
+    data = json.loads(existing['data']) if existing else {}
+    if request.method == 'POST':
+        payload, error = content_form_data(kind)
+        if error:
+            flash(error, 'error')
+        else:
+            new_slug, title, obj = payload
+            if existing and new_slug != slug:
+                clash = db.execute('SELECT id FROM site_content WHERE content_type=? AND slug=?', (kind,new_slug)).fetchone()
+                if clash:
+                    flash('That URL slug is already in use.', 'error')
+                    return render_template('admin_content_form.html', kind=kind, item=data, editing=bool(existing), content_slug=slug or '')
+                db.execute('UPDATE site_content SET slug=?,title=?,data=?,published=? WHERE id=?',
+                           (new_slug,title,json.dumps(obj),1 if request.form.get('published')=='on' else 0,existing['id']))
+            elif existing:
+                db.execute('UPDATE site_content SET title=?,data=?,published=? WHERE id=?',
+                           (title,json.dumps(obj),1 if request.form.get('published')=='on' else 0,existing['id']))
+            else:
+                db.execute('INSERT INTO site_content(content_type,slug,title,data,published) VALUES(?,?,?,?,?)',
+                           (kind,new_slug,title,json.dumps(obj),1 if request.form.get('published')=='on' else 0))
+            db.commit()
+            flash(kind.title()+' saved.', 'success')
+            return redirect(url_for('admin_manage',kind=kind))
+        data = request.form.to_dict()
+    return render_template('admin_content_form.html', kind=kind, item=data, editing=bool(existing), content_slug=slug or '',
+                           published=bool(existing['published']) if existing else False)
+
+@app.route('/admin/manage/<kind>/<slug>/delete', methods=['POST'])
+@admin_required
+def admin_content_delete(kind, slug):
+    if kind not in ('project','service','department'):
+        abort(404)
+    cur=get_db().execute('DELETE FROM site_content WHERE content_type=? AND slug=?',(kind,slug))
+    get_db().commit()
+    if not cur.rowcount: abort(404)
+    flash(kind.title()+' deleted.','success')
+    return redirect(url_for('admin_manage',kind=kind))
+
+@app.route('/admin/manage/<kind>/<slug>/visibility', methods=['POST'])
+@admin_required
+def admin_content_visibility(kind, slug):
+    if kind not in ('project','service','department'): abort(404)
+    row=get_db().execute('SELECT published FROM site_content WHERE content_type=? AND slug=?',(kind,slug)).fetchone()
+    if not row: abort(404)
+    get_db().execute('UPDATE site_content SET published=? WHERE content_type=? AND slug=?',(0 if row['published'] else 1,kind,slug))
+    get_db().commit()
+    flash('Publication status updated.','success')
+    return redirect(url_for('admin_manage',kind=kind))
+
+@app.route('/admin/jobs')
+@admin_required
+def admin_jobs():
+    rows=get_db().execute('SELECT * FROM job_listings ORDER BY id DESC').fetchall()
+    return render_template('admin_jobs.html', jobs=rows)
+
+@app.route('/admin/jobs/new', methods=['GET','POST'])
+@app.route('/admin/jobs/<int:job_id>/edit', methods=['GET','POST'])
+@admin_required
+def admin_job_edit(job_id=None):
+    db=get_db()
+    job=db.execute('SELECT * FROM job_listings WHERE id=?',(job_id,)).fetchone() if job_id else None
+    if job_id and not job: abort(404)
+    if request.method=='POST':
+        fields=[request.form.get(k,'').strip() for k in ('title','team','job_type','location','description','requirements','deadline','status')]
+        title,team,jtype,location,description,requirements,deadline,status=fields
+        if not title or not team or not jtype or not description or status not in ('Draft','Published','Closed'):
+            flash('Complete the required fields and choose a valid status.','error')
+        elif job:
+            db.execute('UPDATE job_listings SET title=?,team=?,job_type=?,location=?,description=?,requirements=?,deadline=?,status=? WHERE id=?',(*fields,job_id))
+            db.commit(); flash('Job listing updated.','success'); return redirect(url_for('admin_jobs'))
+        else:
+            db.execute('INSERT INTO job_listings(title,team,job_type,location,description,requirements,deadline,status) VALUES(?,?,?,?,?,?,?,?)',fields)
+            db.commit(); flash('Job listing created.','success'); return redirect(url_for('admin_jobs'))
+    return render_template('admin_job_form.html', job=job)
+
+@app.route('/admin/jobs/<int:job_id>/delete', methods=['POST'])
+@admin_required
+def admin_job_delete(job_id):
+    cur=get_db().execute('DELETE FROM job_listings WHERE id=?',(job_id,)); get_db().commit()
+    if not cur.rowcount: abort(404)
+    flash('Job listing deleted.','success')
+    return redirect(url_for('admin_jobs'))
+
+@app.route('/admin/departments/<slug>/edit', methods=['GET','POST'])
+@admin_required
+def admin_department_edit(slug):
+    db=get_db()
+    row=db.execute("SELECT * FROM site_content WHERE content_type='department' AND slug=?",(slug,)).fetchone()
+    if not row: abort(404)
+    data=json.loads(row['data'])
+    if request.method=='POST':
+        data.update({
+            'name':request.form.get('name','').strip()[:160],
+            'eyebrow':request.form.get('eyebrow','').strip()[:100],
+            'tagline':request.form.get('tagline','').strip()[:250],
+            'summary':request.form.get('summary','').strip()[:2000],
+            'capabilities':[x.strip() for x in request.form.get('capabilities','').splitlines() if x.strip()][:40],
+            'products':[{'name':x.strip(),'status':'In development','desc':''} for x in request.form.get('products','').splitlines() if x.strip()][:30],
+            'services':[x.strip() for x in request.form.get('services','').splitlines() if x.strip()][:40],
+            'ongoing':[x.strip() for x in request.form.get('ongoing','').splitlines() if x.strip()][:30],
+            'upcoming':[x.strip() for x in request.form.get('upcoming','').splitlines() if x.strip()][:30],
+            'completed':[x.strip() for x in request.form.get('completed','').splitlines() if x.strip()][:30]
+        })
+        if not data['name'] or not data['summary']:
+            flash('Department name and summary are required.','error')
+        else:
+            db.execute("UPDATE site_content SET title=?,data=? WHERE content_type='department' AND slug=?",(data['name'],json.dumps(data),slug))
+            db.commit(); flash('Department updated.','success'); return redirect(url_for('admin_manage',kind='department'))
+    return render_template('admin_department_form.html', slug=slug, item=data)
+
 
 @app.route('/health')
 def health(): return {'status':'ok','service':'AWADHYA V5'}

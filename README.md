@@ -43,3 +43,27 @@ Set these environment variables in Render **before deploying**:
   Copy the resulting hash into Render as `ADMIN_PASSWORD_HASH`. Use a unique password and do not share the hash.
 
 If `ADMIN_USERNAME` or `ADMIN_PASSWORD_HASH` is missing, admin sign-in is disabled. Do not deploy with the development `SECRET_KEY` fallback. Use HTTPS and a persistent disk/database for production enquiry retention.
+
+
+## Admin content management (extended)
+
+The admin workspace now includes:
+- Enquiry inbox and CSV export (existing feature)
+- Job listing create/edit/delete with Draft, Published and Closed states
+- Project create/edit/delete and publish/unpublish
+- Service create/edit/delete and publish/unpublish
+- Department content editing
+- Public Projects, Services, Departments and Careers pages read published records from SQLite
+
+### Render environment variables
+Configure these in the Render service Environment page:
+- `SECRET_KEY`: long random secret
+- `ADMIN_USERNAME`: chosen admin username
+- `ADMIN_PASSWORD_HASH`: Werkzeug password hash generated locally
+
+Generate a password hash from the activated virtual environment:
+```powershell
+python -c "from werkzeug.security import generate_password_hash; from getpass import getpass; print(generate_password_hash(getpass('New admin password: ')))"
+```
+
+The existing SQLite database is migrated additively: existing enquiry records are retained. For Render production, attach a persistent disk and set `DATABASE_PATH` to a path on that disk (for example `/var/data/awadhya.db`), otherwise an ephemeral filesystem can lose database changes on redeploy/restart. Back up the existing database before deploying.
