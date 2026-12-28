@@ -1,71 +1,45 @@
-# AWADHYA™ V4
+# AWADHYA V5
 
-A Flask-based parent website for AWADHYA™ and its three independent divisions:
+AWADHYA's Flask website upgraded from the supplied V4 codebase.
 
-- **AWADHYA Intelligence** — AI, machine learning, data science and intelligent automation.
-- **AWADHYA Security** — cybersecurity, digital protection and intelligent monitoring concepts.
-- **AWADHYA Interactive** — game development, 3D and immersive interactive experiences.
-
-The site intentionally distinguishes **AWADHYA-owned products** from **services offered to clients**. Each division has its own About, Products, Client Services, Ongoing, Upcoming and Completed project sections.
+## Included
+- Refreshed white, off-white, sky-blue, blue and grey visual system.
+- Responsive corporate navigation and multi-column footer.
+- Four departments: Intelligence, Security, Interactive and Custom Software.
+- Expanded service directory covering AI/ML, data analytics, web and Windows application development, SEO, Cloud & DevOps, AI agents, chatbots, AI automation, Generative AI and RAG.
+- Careers page with separate current and upcoming opportunity sections.
+- Career expression-of-interest form stored in the existing SQLite `inquiries` table.
+- Privacy Policy, Website Terms of Use and Trademark & Intellectual Property pages.
+- Existing contact, projects, SQLite database structure, Flask-WTF CSRF protection and Render/Gunicorn deployment approach retained.
 
 ## Run locally
-
 ```bash
-python -m venv .venv
-# Windows: .venv\Scripts\activate
-# macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-# Set a strong SECRET_KEY before any public deployment
 python app.py
 ```
 
-Open `http://127.0.0.1:10000`.
+Set a strong `SECRET_KEY` in production. The app uses `DATABASE_PATH` when configured, otherwise `instance/awadhya.db`.
 
-## Deployment (Render)
+## Careers status
+No current vacancies are represented as open. The listed future role categories are explicitly marked as upcoming and not open. The expression-of-interest form is not an application to an active vacancy.
 
-- Build command: `pip install -r requirements.txt`
-- Start command: `gunicorn app:app`
-- Set environment variable `SECRET_KEY` to a long random secret.
-- Optional: set `DATABASE_PATH` to a persistent-disk path. SQLite data stored on an ephemeral filesystem may be lost on redeploy.
-- Keep the existing custom domain configuration; deploy this version to the existing Render service only after testing it in a separate branch or staging service.
-
-## Replace the logo
-
-There is exactly one shared logo reference in the site header and footer:
-
-`static/images/logo.png`
-
-Add your final transparent PNG at that exact path and filename. The text wordmark is shown automatically if the file is absent. All pages use the same asset; no template edits are needed when replacing it.
-
-## Routes
-
-- `/` — AWADHYA™ home
-- `/about` — company overview
-- `/departments` — division directory
-- `/intelligence` — AWADHYA Intelligence sub-application
-- `/security` — AWADHYA Security sub-application
-- `/interactive` — AWADHYA Interactive sub-application
-- `/projects` — selected AWADHYA-owned projects
-- `/services` — client services overview
-- `/contact` — enquiry form (CSRF-protected, SQLite storage)
-- `/health` — deployment health check
-
-Legacy `/departments/<division>` URLs redirect to the new division URLs.
-
-## Editing division content
-
-Division content is centralized in the `DIVISIONS` dictionary near the top of `app.py`. Update the `products`, `services`, `ongoing`, `upcoming`, and `completed` lists there. The included project entries are explicitly marked as development/concept/portfolio status; replace them as the actual project status changes.
-
-## Important operational notes
-
-- The contact form currently stores enquiries in SQLite; it does not send email notifications or include an admin dashboard.
-- Configure a persistent disk and `DATABASE_PATH` in Render before relying on SQLite for production enquiries.
-- A copy of the V2 SQLite database is retained in `instance/awadhya.db` from the supplied project archive. Back it up before deploying or migrating.
-- Review all public project descriptions and status labels before launch.
+## Legal content
+The policy pages are starter website disclosures and should be reviewed for AWADHYA's actual operational practices and applicable legal requirements before being treated as final legal advice.
 
 
-## V4 additions
-- Every project card opens a dedicated project profile at `/projects/<project-id>` with title, description, department, status, overview and highlights.
-- Client services have a directory and individual detail pages at `/services/<service-id>`.
-- Project statuses use Ongoing, Developed or Released terminology; only verified project facts should be changed in `PROJECTS` inside `app.py`.
-- Replace the brand mark at `static/images/logo.png` to update the shared header logo. The Google Drive logo asset could not be imported in this build; add the supplied PNG at that path when available.
+## Private admin panel
+- Admin URL: `/admin` (not linked in the public navigation).
+- Features: secure sign-in, enquiry and career-interest inbox, search/filter, status tracking, email reply shortcut, CSV export and deletion.
+- Existing enquiry rows are preserved. On startup, the app adds a `status` column if it is missing. Career interests are stored in the same `inquiries` table with subject prefix `Career interest:`.
+
+### Configure admin credentials
+Set these environment variables in Render **before deploying**:
+- `SECRET_KEY`: a long, random secret used by Flask sessions and CSRF.
+- `ADMIN_USERNAME`: your chosen admin username.
+- `ADMIN_PASSWORD_HASH`: a Werkzeug password hash (do not store a plain-text password in source code). Generate one locally with:
+  ```bash
+  python -c "from werkzeug.security import generate_password_hash; print(generate_password_hash('YOUR-STRONG-UNIQUE-PASSWORD'))"
+  ```
+  Copy the resulting hash into Render as `ADMIN_PASSWORD_HASH`. Use a unique password and do not share the hash.
+
+If `ADMIN_USERNAME` or `ADMIN_PASSWORD_HASH` is missing, admin sign-in is disabled. Do not deploy with the development `SECRET_KEY` fallback. Use HTTPS and a persistent disk/database for production enquiry retention.

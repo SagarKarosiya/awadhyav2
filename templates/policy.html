@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block title %}{{ policy.title }} — AWADHYA™{% endblock %}
+{% block content %}
+<section class="page-hero policy-hero"><div class="section-kicker">{{ policy.eyebrow }}</div><h1>{{ policy.title }}</h1><p>{{ policy.intro }}</p><p class="policy-updated">Website policy · Last reviewed: 28 December 2026</p></section>
+<section class="section policy-content"><div class="policy-layout"><aside><div class="section-kicker">ON THIS PAGE</div><a href="{{ url_for('policy_page',policy_slug='privacy') }}">Privacy Policy</a><a href="{{ url_for('policy_page',policy_slug='terms') }}">Terms of Use</a><a href="{{ url_for('policy_page',policy_slug='trademark') }}">Trademark &amp; IP</a></aside><div class="policy-sections">{% for heading,body in policy.sections %}<article><h2>{{ heading }}</h2><p>{{ body }}</p></article>{% endfor %}<p class="policy-note">For questions about this page, please contact AWADHYA through the website contact form.</p><a class="button button-primary" href="{{ url_for('contact') }}">Contact AWADHYA ↗</a></div></div></section>
+{% endblock %}

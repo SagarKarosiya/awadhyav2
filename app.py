@@ -1,19 +1,23 @@
 import os, sqlite3, datetime
 from pathlib import Path
-from flask import Flask, render_template, request, redirect, url_for, flash, g
+from flask import Flask, render_template, request, redirect, url_for, flash, g, session, abort, Response
+from werkzeug.security import check_password_hash
+from functools import wraps
+import secrets, csv, io
 from flask_wtf.csrf import CSRFProtect
 
 BASE_DIR = Path(__file__).resolve().parent
 DATABASE = Path(os.environ.get('DATABASE_PATH', BASE_DIR / 'instance' / 'awadhya.db'))
 app = Flask(__name__, instance_relative_config=True)
-app.config.update(SECRET_KEY=os.environ.get('SECRET_KEY', 'change-this-secret-before-deploying'), MAX_CONTENT_LENGTH=1*1024*1024,
-                  SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax', SESSION_COOKIE_SECURE=os.environ.get('FLASK_ENV') == 'production')
+app.config.update(SECRET_KEY=os.environ.get('SECRET_KEY', 'dev-only-change-this-secret-before-deploying'), MAX_CONTENT_LENGTH=1*1024*1024,
+                  SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax', SESSION_COOKIE_SECURE=(os.environ.get('FLASK_ENV') == 'production' or bool(os.environ.get('RENDER'))))
 CSRFProtect(app)
 
 DIVISIONS = {
  'intelligence': {'name':'AWADHYA Intelligence','short':'Intelligence','eyebrow':'INTELLIGENCE / 01','tagline':'Turning information into intelligent action.','summary':'Applied artificial intelligence, machine learning and data science for useful, explainable and dependable systems.','accent':'violet','symbol':'✳','capabilities':['Artificial intelligence & machine learning','Data science & predictive analytics','Intelligent automation','Custom software & decision-support systems'],'products':[{'name':'AWADHYA Sentinel','status':'In development','desc':'An intelligent monitoring and analysis platform concept.'}], 'services':['AI/ML solution development','Data analysis & visualization','Predictive modelling','Workflow automation'], 'ongoing':['AWADHYA Sentinel — foundation and prototype'], 'upcoming':['Applied AI research and intelligent tools'], 'completed':[]},
  'security': {'name':'AWADHYA Security','short':'Security','eyebrow':'SECURITY / 02','tagline':'A more intelligent approach to digital protection.','summary':'Security-focused technology, monitoring concepts and digital protection systems designed around clarity, resilience and responsible innovation.','accent':'blue','symbol':'⬡','capabilities':['Cybersecurity research & awareness','Intelligent monitoring systems','Digital protection concepts','Security-focused software solutions'],'products':[{'name':'AWADHYA Sentinel','status':'In development','desc':'A planned intelligent monitoring and security platform.'}], 'services':['Security technology consulting','Monitoring-system prototyping','Security assessment support','Custom security software'], 'ongoing':['AWADHYA Sentinel — concept and architecture'], 'upcoming':['Intelligent security and monitoring solutions'], 'completed':[]},
- 'interactive': {'name':'AWADHYA Interactive','short':'Interactive','eyebrow':'INTERACTIVE / 03','tagline':'Worlds to explore. Experiences to remember.','summary':'Interactive entertainment, game development and immersive digital experiences shaped by original ideas and technical craft.','accent':'magenta','symbol':'◈','capabilities':['Game development','3D environments & visualization','Interactive storytelling','Real-time interactive experiences'],'products':[{'name':'Project-X','status':'Portfolio project','desc':'A survival-horror game project in development.'},{'name':'Un-named Game','status':'Released prototype','desc':'An independently developed game prototype.'}], 'services':['Game development support','Unreal Engine prototyping','3D environment creation','Interactive experience development'], 'ongoing':['Project-X — development and redesign'], 'upcoming':['Original interactive worlds and experiences'], 'completed':['Un-named Game — prototype']}
+ 'interactive': {'name':'AWADHYA Interactive','short':'Interactive','eyebrow':'INTERACTIVE / 03','tagline':'Worlds to explore. Experiences to remember.','summary':'Interactive entertainment, game development and immersive digital experiences shaped by original ideas and technical craft.','accent':'magenta','symbol':'◈','capabilities':['Game development','3D environments & visualization','Interactive storytelling','Real-time interactive experiences'],'products':[{'name':'Project-X','status':'Portfolio project','desc':'A survival-horror game project in development.'},{'name':'Un-named Game','status':'Released prototype','desc':'An independently developed game prototype.'}], 'services':['Game development support','Unreal Engine prototyping','3D environment creation','Interactive experience development'], 'ongoing':['Project-X — development and redesign'], 'upcoming':['Original interactive worlds and experiences'], 'completed':['Un-named Game — prototype']},
+ 'custom-software': {'name':'AWADHYA Custom Software','short':'Custom Software','eyebrow':'CUSTOM SOFTWARE / 04','tagline':'Software shaped around the way you work.','summary':'Design and development of tailored web applications, desktop software and business tools, built around real workflows and practical requirements.','accent':'sky','symbol':'⌘','capabilities':['Custom web application development','Windows desktop application development','Business tools and workflow systems','API integration and application modernization'], 'products':[], 'services':['Website & web application development','Windows application development','Custom business software','API and system integration'], 'ongoing':[], 'upcoming':['Custom application showcases and reusable software components'], 'completed':[]}
 }
 
 PROJECTS = {
@@ -29,6 +33,15 @@ SERVICES = {
  'monitoring-prototypes': {'title':'Intelligent Monitoring Prototypes','department':'AWADHYA Security','slug':'security','description':'Prototype monitoring concepts that make important system activity easier to understand.','deliverables':['Use-case definition','Prototype workflow','Technical feasibility notes']},
  'unreal-prototyping': {'title':'Unreal Engine Prototyping','department':'AWADHYA Interactive','slug':'interactive','description':'Build and refine interactive prototypes, gameplay systems and real-time experiences.','deliverables':['Gameplay and interaction prototype','Blueprint implementation','Iteration and performance review']},
  '3d-environments': {'title':'3D Environments & Interactive Experiences','department':'AWADHYA Interactive','slug':'interactive','description':'Create real-time environments and immersive visual experiences for games and interactive applications.','deliverables':['Environment blockout and composition','3D scene development','Interactive presentation']},
+ 'web-development': {'title':'Website & Web Application Development','department':'AWADHYA Custom Software','slug':'custom-software','description':'Design and build responsive websites, portals and web applications around your users, workflows and business goals.','deliverables':['Requirements and information architecture','Responsive frontend and backend development','Testing, deployment guidance and handover']},
+ 'windows-app-development': {'title':'Windows Application Development','department':'AWADHYA Custom Software','slug':'custom-software','description':'Develop purpose-built Windows desktop applications and utilities for focused workflows and operational needs.','deliverables':['Desktop application planning','Interface and application development','Packaging, testing and documentation']},
+ 'custom-software': {'title':'Custom Software Development','department':'AWADHYA Custom Software','slug':'custom-software','description':'Build tailored software, internal tools and integrations that solve specific operational problems.','deliverables':['Workflow and requirements analysis','Application architecture and implementation','Quality checks and technical handover']},
+ 'seo-services': {'title':'SEO Services','department':'AWADHYA Custom Software','slug':'custom-software','description':'Improve technical website foundations, search visibility and content structure through practical, measurable SEO work.','deliverables':['Technical SEO review','On-page structure and metadata recommendations','Performance and indexing improvements']},
+ 'cloud-devops': {'title':'Cloud & DevOps','department':'AWADHYA Custom Software','slug':'custom-software','description':'Support reliable application delivery through deployment workflows, hosting configuration and operational automation.','deliverables':['Deployment and environment review','CI/CD and release workflow setup','Monitoring and operational documentation']},
+ 'ai-agents-chatbots': {'title':'AI Agents & Chatbots','department':'AWADHYA Intelligence','slug':'intelligence','description':'Prototype conversational assistants and task-oriented AI agents for knowledge access and workflow support.','deliverables':['Use-case and knowledge-source definition','Conversation and agent workflow design','Prototype, evaluation and iteration']},
+ 'ai-automation': {'title':'AI Automation','department':'AWADHYA Intelligence','slug':'intelligence','description':'Identify repeatable workflows and prototype AI-assisted automation with appropriate human oversight.','deliverables':['Workflow discovery','Automation design and prototype','Exception handling and evaluation']},
+ 'generative-ai-rag': {'title':'Generative AI & RAG Solutions','department':'AWADHYA Intelligence','slug':'intelligence','description':'Explore generative AI applications grounded in selected knowledge sources using retrieval-augmented generation (RAG).','deliverables':['Knowledge-source assessment','Retrieval and response prototype','Quality, relevance and safety evaluation']},
+ 'application-development': {'title':'Application Development','department':'AWADHYA Custom Software','slug':'custom-software','description':'Plan and develop practical software applications for web and desktop environments.','deliverables':['Product scope and technical planning','Application implementation','Testing and deployment support']}
 }
 
 def get_db():
@@ -42,7 +55,29 @@ def close_db(error=None):
     if db: db.close()
 @app.before_request
 def init_db():
-    db=get_db(); db.execute('''CREATE TABLE IF NOT EXISTS inquiries (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL, subject TEXT NOT NULL, message TEXT NOT NULL, division TEXT DEFAULT 'AWADHYA', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)'''); db.commit()
+    db=get_db()
+    db.execute('''CREATE TABLE IF NOT EXISTS inquiries (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL, subject TEXT NOT NULL, message TEXT NOT NULL, division TEXT DEFAULT 'AWADHYA', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)''')
+    # Safe, additive migration: existing enquiry records are preserved.
+    columns={row['name'] for row in db.execute('PRAGMA table_info(inquiries)').fetchall()}
+    if 'status' not in columns:
+        db.execute("ALTER TABLE inquiries ADD COLUMN status TEXT NOT NULL DEFAULT 'New'")
+    db.commit()
+
+
+def admin_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not session.get('awadhya_admin'):
+            return redirect(url_for('admin_login', next=request.path))
+        return view(*args, **kwargs)
+    return wrapped
+
+
+def valid_admin_credentials(username, password):
+    expected_user=os.environ.get('ADMIN_USERNAME', '').strip()
+    password_hash=os.environ.get('ADMIN_PASSWORD_HASH', '').strip()
+    # Admin access remains disabled until an owner configures credentials.
+    return bool(expected_user and password_hash and secrets.compare_digest(username, expected_user) and check_password_hash(password_hash, password))
 @app.after_request
 def headers(response):
     response.headers.setdefault('X-Content-Type-Options','nosniff'); response.headers.setdefault('X-Frame-Options','DENY'); response.headers.setdefault('Referrer-Policy','strict-origin-when-cross-origin'); response.headers.setdefault('Permissions-Policy','camera=(), microphone=(), geolocation=()'); return response
@@ -76,6 +111,70 @@ def service_detail(service_id):
     service=SERVICES.get(service_id)
     if not service: return render_template('404.html'),404
     return render_template('service_detail.html', service=service, service_id=service_id)
+@app.route('/careers', methods=['GET'])
+def careers():
+    # No live vacancies are published until AWADHYA formally opens a role.
+    current_opportunities = []
+    upcoming_opportunities = [
+        {'title':'Software Development Intern','team':'AWADHYA Custom Software','type':'Future opportunity','description':'Potential internship pathway for candidates interested in web, desktop and application development.'},
+        {'title':'AI / Machine Learning Intern','team':'AWADHYA Intelligence','type':'Future opportunity','description':'Potential internship pathway focused on applied AI, machine learning and data-driven prototypes.'},
+        {'title':'Creative 3D & Game Development Intern','team':'AWADHYA Interactive','type':'Future opportunity','description':'Potential internship pathway for game development, real-time 3D and interactive experiences.'}
+    ]
+    return render_template('careers.html', current_opportunities=current_opportunities, upcoming_opportunities=upcoming_opportunities)
+
+@app.route('/careers/apply', methods=['POST'])
+def career_apply():
+    name=request.form.get('name','').strip()
+    email=request.form.get('email','').strip()
+    role=request.form.get('role','').strip()
+    message=request.form.get('message','').strip()
+    if request.form.get('website','').strip():
+        flash('Thank you.','success')
+        return redirect(url_for('careers'))
+    if not all([name,email,role,message]) or '@' not in email or '.' not in email.rsplit('@',1)[-1]:
+        flash('Please complete all fields with a valid email address.','error')
+    elif len(name)>100 or len(email)>254 or len(role)>150 or len(message)>5000:
+        flash('One or more fields exceed the allowed length.','error')
+    else:
+        db=get_db()
+        db.execute('INSERT INTO inquiries (name,email,subject,message,division) VALUES (?,?,?,?,?)',
+                   (name,email,'Career interest: '+role,message,'Careers'))
+        db.commit()
+        flash('Your career interest has been submitted. Thank you.','success')
+        return redirect(url_for('careers'))
+    return redirect(url_for('careers'))
+
+POLICIES = {
+ 'privacy': {'title':'Privacy Policy','eyebrow':'LEGAL / PRIVACY','intro':'How AWADHYA handles information submitted through this website.','sections':[
+  ('Information you provide','When you use our contact or career enquiry forms, we may collect the name, email address, subject, selected area and message you submit.'),
+  ('How information is used','Submitted information is used to review and respond to enquiries, understand requests and maintain website operations.'),
+  ('Storage and security','Enquiry records are stored in the website application database. We apply reasonable technical and organizational safeguards, but no internet transmission or storage system can be guaranteed completely secure.'),
+  ('Sharing and retention','We do not publish enquiry details. Information may be disclosed where required by law or to operate the website through relevant service providers. Records are retained only as reasonably necessary for the purpose for which they were submitted or applicable obligations.'),
+  ('Your choices','Avoid submitting passwords, payment details or sensitive personal information. You may contact AWADHYA to request information about an enquiry you submitted.')
+ ]},
+ 'terms': {'title':'Website Terms of Use','eyebrow':'LEGAL / TERMS','intro':'Conditions for accessing and using the AWADHYA website.','sections':[
+  ('Website information','Website content is provided for general information about AWADHYA, its work and potential services. Descriptions may change as projects and capabilities develop.'),
+  ('Acceptable use','You agree not to misuse the website, attempt unauthorized access, interfere with its operation or submit unlawful, deceptive or harmful material.'),
+  ('Intellectual property','Unless stated otherwise, website text, branding, graphics, designs and original materials are owned by or used with permission by their respective rights holders. No licence is granted except for ordinary personal access to the website.'),
+  ('Third-party services','Links to external websites are provided for convenience. AWADHYA does not control and is not responsible for their content or practices.'),
+  ('No guarantee','The website is provided on an as-available basis. To the extent permitted by law, AWADHYA makes no guarantee that the website will always be uninterrupted or error-free.'),
+  ('Updates and contact','These terms may be updated as the website evolves. Continued use after an update constitutes use under the revised terms.')
+ ]},
+ 'trademark': {'title':'Trademark & Intellectual Property','eyebrow':'LEGAL / BRAND & IP','intro':'Information about AWADHYA branding and intellectual property.','sections':[
+  ('AWADHYA name and identity','AWADHYA™ is used as the brand identity of the independent technology and creative studio presented on this website.'),
+  ('Trademark notice','The AWADHYA word mark has been filed in India. The ™ symbol indicates a claimed trademark; it must not be interpreted as confirmation that registration has been granted. Any registration status is subject to the official records of the Trade Marks Registry.'),
+  ('Other materials','Product names, project concepts, software, written content, visual assets and other materials may be protected by copyright, trademark or other applicable intellectual property laws.'),
+  ('Permissions','You may not reproduce, distribute, modify or commercially exploit AWADHYA branding or proprietary materials without prior written permission, except where permitted by applicable law.'),
+  ('Reporting concerns','For permissions or intellectual property enquiries, use the Contact page and include sufficient details about the material concerned.')
+ ]}
+}
+
+@app.route('/policies/<policy_slug>')
+def policy_page(policy_slug):
+    policy=POLICIES.get(policy_slug)
+    if not policy: return render_template('404.html'),404
+    return render_template('policy.html', policy=policy, policy_slug=policy_slug)
+
 @app.route('/contact',methods=['GET','POST'])
 def contact():
     if request.method=='POST':
@@ -86,8 +185,95 @@ def contact():
         else:
             db=get_db(); db.execute('INSERT INTO inquiries (name,email,subject,message,division) VALUES (?,?,?,?,?)',(name,email,subject,message,division[:80])); db.commit(); flash('Your inquiry has been submitted. Thank you for contacting AWADHYA.','success'); return redirect(url_for('contact'))
     return render_template('contact.html')
+@app.route('/admin/login', methods=['GET','POST'])
+def admin_login():
+    if session.get('awadhya_admin'):
+        return redirect(url_for('admin_dashboard'))
+    if request.method == 'POST':
+        username=request.form.get('username','').strip()
+        password=request.form.get('password','')
+        if valid_admin_credentials(username, password):
+            session.clear()
+            session['awadhya_admin']=True
+            session['awadhya_admin_user']=username
+            session.permanent=True
+            flash('Signed in successfully.','success')
+            next_url=request.args.get('next','')
+            if not next_url.startswith('/') or next_url.startswith('//'):
+                next_url=url_for('admin_dashboard')
+            return redirect(next_url)
+        # Same response for an unknown account and a wrong password.
+        flash('The username or password is incorrect, or admin access is not configured.','error')
+    return render_template('admin_login.html')
+
+@app.route('/admin/logout', methods=['POST'])
+@admin_required
+def admin_logout():
+    session.clear()
+    flash('You have been signed out.','success')
+    return redirect(url_for('admin_login'))
+
+@app.route('/admin')
+@app.route('/admin/inquiries')
+@admin_required
+def admin_dashboard():
+    db=get_db()
+    kind=request.args.get('kind','all')
+    status=request.args.get('status','all')
+    search=request.args.get('q','').strip()[:100]
+    clauses=[]; params=[]
+    if kind == 'career': clauses.append("subject LIKE 'Career interest:%'")
+    elif kind == 'contact': clauses.append("subject NOT LIKE 'Career interest:%'")
+    if status in ('New','In progress','Responded','Archived'):
+        clauses.append('status=?'); params.append(status)
+    if search:
+        clauses.append('(name LIKE ? OR email LIKE ? OR subject LIKE ? OR message LIKE ?)')
+        params.extend([f'%{search}%']*4)
+    where=(' WHERE '+' AND '.join(clauses)) if clauses else ''
+    rows=db.execute('SELECT * FROM inquiries'+where+' ORDER BY datetime(created_at) DESC, id DESC LIMIT 250',params).fetchall()
+    counts={
+      'all': db.execute('SELECT COUNT(*) FROM inquiries').fetchone()[0],
+      'new': db.execute("SELECT COUNT(*) FROM inquiries WHERE status='New'").fetchone()[0],
+      'contact': db.execute("SELECT COUNT(*) FROM inquiries WHERE subject NOT LIKE 'Career interest:%'").fetchone()[0],
+      'career': db.execute("SELECT COUNT(*) FROM inquiries WHERE subject LIKE 'Career interest:%'").fetchone()[0]
+    }
+    return render_template('admin_dashboard.html', inquiries=rows, counts=counts, kind=kind, status=status, q=search)
+
+@app.route('/admin/inquiries/<int:inquiry_id>/status', methods=['POST'])
+@admin_required
+def admin_update_inquiry_status(inquiry_id):
+    new_status=request.form.get('status','')
+    if new_status not in ('New','In progress','Responded','Archived'):
+        abort(400)
+    db=get_db()
+    cur=db.execute('UPDATE inquiries SET status=? WHERE id=?',(new_status,inquiry_id))
+    db.commit()
+    if cur.rowcount == 0: abort(404)
+    flash('Enquiry status updated.','success')
+    return redirect(url_for('admin_dashboard', kind=request.form.get('kind','all'), status=request.form.get('filter_status','all'), q=request.form.get('q','')))
+
+@app.route('/admin/inquiries/<int:inquiry_id>/delete', methods=['POST'])
+@admin_required
+def admin_delete_inquiry(inquiry_id):
+    db=get_db()
+    cur=db.execute('DELETE FROM inquiries WHERE id=?',(inquiry_id,))
+    db.commit()
+    if cur.rowcount == 0: abort(404)
+    flash('Enquiry deleted.','success')
+    return redirect(url_for('admin_dashboard'))
+
+@app.route('/admin/export.csv')
+@admin_required
+def admin_export_csv():
+    rows=get_db().execute('SELECT id,name,email,subject,message,division,status,created_at FROM inquiries ORDER BY datetime(created_at) DESC').fetchall()
+    output=io.StringIO()
+    writer=csv.writer(output)
+    writer.writerow(['ID','Name','Email','Subject','Message','Department','Status','Received'])
+    for row in rows: writer.writerow([row[k] for k in ('id','name','email','subject','message','division','status','created_at')])
+    return Response('﻿'+output.getvalue(), mimetype='text/csv', headers={'Content-Disposition':'attachment; filename=awadhya-enquiries.csv'})
+
 @app.route('/health')
-def health(): return {'status':'ok','service':'AWADHYA V4'}
+def health(): return {'status':'ok','service':'AWADHYA V5'}
 @app.errorhandler(413)
 def too_large(error): flash('Your submission is too large.','error'); return redirect(url_for('contact'))
 if __name__=='__main__': app.run(host='0.0.0.0',port=int(os.environ.get('PORT',10000)))
