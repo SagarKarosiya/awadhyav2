@@ -68,22 +68,24 @@ python -c "from werkzeug.security import generate_password_hash; from getpass im
 
 The existing SQLite database is migrated additively: existing enquiry records are retained. For Render production, attach a persistent disk and set `DATABASE_PATH` to a path on that disk (for example `/var/data/awadhya.db`), otherwise an ephemeral filesystem can lose database changes on redeploy/restart. Back up the existing database before deploying.
 
-## Email notifications (Gmail SMTP)
+## Email notifications (Resend HTTPS API — recommended for Render Free)
 
-Contact-form enquiries and career applications are saved to SQLite first, then the app attempts to send:
-- an admin notification to `ADMIN_EMAIL` (defaults to `awadhya.official@gmail.com`); and
-- an acknowledgement to the submitter.
+Contact-form enquiries and career applications are saved to SQLite first, then the app attempts to send an admin notification to `ADMIN_EMAIL` (defaults to `awadhya.official@gmail.com`) and an acknowledgement to the submitter.
 
-Configure these environment variables in Render (Web Service → Environment):
+**Important:** Render Free web services block outbound SMTP ports 25, 465 and 587. Gmail SMTP/App Password will therefore time out from a Render Free web service. This build supports the Resend REST API over HTTPS (port 443), which works with Render Free.
+
+1. Create a free account at https://resend.com/.
+2. Add and verify `awadhya.com` in Resend. Add the DNS records Resend provides at your domain DNS provider (GoDaddy). Do not change existing MX records unless you intend to move email receiving.
+3. Create a restricted **Sending access** API key for the verified domain.
+4. Configure these Render environment variables:
 
 | Variable | Value |
 |---|---|
-| `MAIL_SERVER` | `smtp.gmail.com` |
-| `MAIL_PORT` | `587` |
-| `MAIL_USERNAME` | `awadhya.official@gmail.com` |
-| `MAIL_PASSWORD` | Gmail App Password (not your normal Gmail password) |
-| `MAIL_DEFAULT_SENDER` | `awadhya.official@gmail.com` |
+| `RESEND_API_KEY` | Your Resend sending API key |
+| `MAIL_DEFAULT_SENDER` | `AWADHYA <notifications@awadhya.com>` |
 | `ADMIN_EMAIL` | `awadhya.official@gmail.com` |
 
-Enable Google 2-Step Verification and create an App Password for this account. Paste the App Password into Render's `MAIL_PASSWORD` value without sharing it in source code, GitHub, chat, or screenshots. Save the environment variables and redeploy. A missing or failed SMTP configuration does not prevent the enquiry/application from being stored; the failure is written to the Render application logs.
+The sender address must use the verified domain. Keep the API key private and store it only in Render Environment Variables. Resend's free plan currently lists 3,000 emails/month and 100/day; check its current pricing and limits before relying on it.
+
+For local testing or paid hosting, SMTP remains as a fallback when `RESEND_API_KEY` is not set. Email failures do not prevent an enquiry/application from being stored; detailed errors are written to the Render application logs. A successful API response means the provider accepted the email, not necessarily that it reached the inbox; check Resend email logs for delivery/bounce status.
 

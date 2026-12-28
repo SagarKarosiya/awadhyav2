@@ -3,7 +3,7 @@ from pathlib import Path
 from flask import Flask, render_template, request, redirect, url_for, flash, g, session, abort, Response
 from werkzeug.security import check_password_hash
 from functools import wraps
-import secrets, csv, io, json, re, smtplib, logging
+import secrets, csv, io, json, re, smtplib, logging, urllib.request, urllib.error
 from email.message import EmailMessage
 from flask_wtf.csrf import CSRFProtect
 
@@ -17,13 +17,58 @@ CSRFProtect(app)
 # SMTP notifications are optional in local development and enabled by Render
 # environment variables. Enquiry records are committed before email is attempted.
 def send_notification_email(recipient, subject, body, reply_to=None):
+    """Send through Resend's HTTPS API when configured; SMTP remains for local/paid hosting."""
+    sender = os.environ.get('MAIL_DEFAULT_SENDER', '').strip()
+    resend_api_key = os.environ.get('RESEND_API_KEY', '').strip()
+
+    # Render Free blocks outbound SMTP ports 25, 465 and 587. Resend's REST API
+    # uses HTTPS (443), which works on Render Free.
+    if resend_api_key:
+        if not recipient or not sender:
+            app.logger.error('Email notification skipped: recipient or MAIL_DEFAULT_SENDER is missing.')
+            return False
+        payload = {
+            'from': sender,
+            'to': [recipient],
+            'subject': subject.replace('\r', ' ').replace('\n', ' ')[:180],
+            'text': body,
+        }
+        if reply_to:
+            payload['reply_to'] = reply_to
+        req = urllib.request.Request(
+            'https://api.resend.com/emails',
+            data=json.dumps(payload).encode('utf-8'),
+            headers={
+                'Authorization': f'Bearer {resend_api_key}',
+                'Content-Type': 'application/json',
+                'User-Agent': 'AWADHYA-Flask-Website',
+            },
+            method='POST',
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=20) as response:
+                response_body = response.read().decode('utf-8', errors='replace')
+                if 200 <= response.status < 300:
+                    app.logger.info('AWADHYA email accepted by Resend. HTTP %s; response=%s', response.status, response_body[:500])
+                    return True
+                app.logger.error('Resend email API returned HTTP %s: %s', response.status, response_body[:1000])
+                return False
+        except urllib.error.HTTPError as exc:
+            error_body = exc.read().decode('utf-8', errors='replace')
+            app.logger.error('Resend email API HTTP error %s: %s', exc.code, error_body[:1000])
+            return False
+        except Exception:
+            app.logger.exception('Unable to send AWADHYA email through Resend HTTPS API.')
+            return False
+
+    # SMTP fallback: useful for local testing or a Render paid service.
     mail_host = os.environ.get('MAIL_SERVER', 'smtp.gmail.com').strip()
     mail_port = int(os.environ.get('MAIL_PORT', '587'))
     mail_username = os.environ.get('MAIL_USERNAME', '').strip()
     mail_password = os.environ.get('MAIL_PASSWORD', '').replace(' ', '').strip()
-    sender = os.environ.get('MAIL_DEFAULT_SENDER', mail_username).strip()
+    sender = sender or mail_username
     if not all([recipient, mail_host, mail_username, mail_password, sender]):
-        app.logger.warning('Email notification skipped: SMTP environment is not fully configured.')
+        app.logger.warning('Email notification skipped: configure RESEND_API_KEY + MAIL_DEFAULT_SENDER, or all SMTP variables.')
         return False
     message = EmailMessage()
     message['Subject'] = subject.replace('\r', ' ').replace('\n', ' ')[:180]
@@ -39,9 +84,10 @@ def send_notification_email(recipient, subject, body, reply_to=None):
             smtp.ehlo()
             smtp.login(mail_username, mail_password)
             smtp.send_message(message)
+        app.logger.info('AWADHYA email sent successfully via SMTP to %s.', recipient)
         return True
     except Exception:
-        app.logger.exception('Unable to send AWADHYA email notification.')
+        app.logger.exception('Unable to send AWADHYA email notification via SMTP.')
         return False
 
 
