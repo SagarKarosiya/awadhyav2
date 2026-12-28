@@ -67,3 +67,23 @@ python -c "from werkzeug.security import generate_password_hash; from getpass im
 ```
 
 The existing SQLite database is migrated additively: existing enquiry records are retained. For Render production, attach a persistent disk and set `DATABASE_PATH` to a path on that disk (for example `/var/data/awadhya.db`), otherwise an ephemeral filesystem can lose database changes on redeploy/restart. Back up the existing database before deploying.
+
+## Email notifications (Gmail SMTP)
+
+Contact-form enquiries and career applications are saved to SQLite first, then the app attempts to send:
+- an admin notification to `ADMIN_EMAIL` (defaults to `awadhya.official@gmail.com`); and
+- an acknowledgement to the submitter.
+
+Configure these environment variables in Render (Web Service → Environment):
+
+| Variable | Value |
+|---|---|
+| `MAIL_SERVER` | `smtp.gmail.com` |
+| `MAIL_PORT` | `587` |
+| `MAIL_USERNAME` | `awadhya.official@gmail.com` |
+| `MAIL_PASSWORD` | Gmail App Password (not your normal Gmail password) |
+| `MAIL_DEFAULT_SENDER` | `awadhya.official@gmail.com` |
+| `ADMIN_EMAIL` | `awadhya.official@gmail.com` |
+
+Enable Google 2-Step Verification and create an App Password for this account. Paste the App Password into Render's `MAIL_PASSWORD` value without sharing it in source code, GitHub, chat, or screenshots. Save the environment variables and redeploy. A missing or failed SMTP configuration does not prevent the enquiry/application from being stored; the failure is written to the Render application logs.
+

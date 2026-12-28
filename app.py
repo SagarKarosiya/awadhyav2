@@ -3,7 +3,8 @@ from pathlib import Path
 from flask import Flask, render_template, request, redirect, url_for, flash, g, session, abort, Response
 from werkzeug.security import check_password_hash
 from functools import wraps
-import secrets, csv, io, json, re
+import secrets, csv, io, json, re, smtplib, logging
+from email.message import EmailMessage
 from flask_wtf.csrf import CSRFProtect
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -12,6 +13,58 @@ app = Flask(__name__, instance_relative_config=True)
 app.config.update(SECRET_KEY=os.environ.get('SECRET_KEY', 'dev-only-change-this-secret-before-deploying'), MAX_CONTENT_LENGTH=1*1024*1024,
                   SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax', SESSION_COOKIE_SECURE=(os.environ.get('FLASK_ENV') == 'production' or bool(os.environ.get('RENDER'))))
 CSRFProtect(app)
+
+# SMTP notifications are optional in local development and enabled by Render
+# environment variables. Enquiry records are committed before email is attempted.
+def send_notification_email(recipient, subject, body, reply_to=None):
+    mail_host = os.environ.get('MAIL_SERVER', 'smtp.gmail.com').strip()
+    mail_port = int(os.environ.get('MAIL_PORT', '587'))
+    mail_username = os.environ.get('MAIL_USERNAME', '').strip()
+    mail_password = os.environ.get('MAIL_PASSWORD', '').replace(' ', '').strip()
+    sender = os.environ.get('MAIL_DEFAULT_SENDER', mail_username).strip()
+    if not all([recipient, mail_host, mail_username, mail_password, sender]):
+        app.logger.warning('Email notification skipped: SMTP environment is not fully configured.')
+        return False
+    message = EmailMessage()
+    message['Subject'] = subject.replace('\r', ' ').replace('\n', ' ')[:180]
+    message['From'] = sender
+    message['To'] = recipient
+    if reply_to:
+        message['Reply-To'] = reply_to
+    message.set_content(body)
+    try:
+        with smtplib.SMTP(mail_host, mail_port, timeout=15) as smtp:
+            smtp.ehlo()
+            smtp.starttls()
+            smtp.ehlo()
+            smtp.login(mail_username, mail_password)
+            smtp.send_message(message)
+        return True
+    except Exception:
+        app.logger.exception('Unable to send AWADHYA email notification.')
+        return False
+
+
+def notify_new_submission(name, email, subject, message, division):
+    admin_email = os.environ.get('ADMIN_EMAIL', 'awadhya.official@gmail.com').strip()
+    admin_subject = f'New AWADHYA website enquiry: {subject}'
+    admin_body = (
+        'A new submission was received through the AWADHYA website.\n\n'
+        f'Name: {name}\nEmail: {email}\nArea: {division}\n'
+        f'Subject: {subject}\n\nMessage:\n{message}\n\n'
+        'This submission is also saved in the AWADHYA Admin Panel.'
+    )
+    admin_sent = send_notification_email(admin_email, admin_subject, admin_body, reply_to=email)
+    visitor_subject = 'We received your message — AWADHYA'
+    visitor_body = (
+        f'Hello {name},\n\nThank you for contacting AWADHYA. '
+        'We have received your submission and our team will review it.\n\n'
+        f'Subject: {subject}\n\n'
+        'This is an automatic confirmation; please do not share passwords or sensitive information by email.\n\n'
+        'Regards,\nAWADHYA\nawadhya.official@gmail.com'
+    )
+    visitor_sent = send_notification_email(email, visitor_subject, visitor_body)
+    return admin_sent, visitor_sent
 
 DIVISIONS = {
  'intelligence': {'name':'AWADHYA Intelligence','short':'Intelligence','eyebrow':'INTELLIGENCE / 01','tagline':'Turning information into intelligent action.','summary':'Applied artificial intelligence, machine learning and data science for useful, explainable and dependable systems.','accent':'violet','symbol':'✳','capabilities':['Artificial intelligence & machine learning','Data science & predictive analytics','Intelligent automation','Custom software & decision-support systems'],'products':[{'name':'AWADHYA Sentinel','status':'In development','desc':'An intelligent monitoring and analysis platform concept.'}], 'services':['AI/ML solution development','Data analysis & visualization','Predictive modelling','Workflow automation'], 'ongoing':['AWADHYA Sentinel — foundation and prototype'], 'upcoming':['Applied AI research and intelligent tools'], 'completed':[]},
@@ -167,9 +220,12 @@ def career_apply():
         flash('One or more fields exceed the allowed length.','error')
     else:
         db=get_db()
+        career_subject='Career interest: '+role
         db.execute('INSERT INTO inquiries (name,email,subject,message,division) VALUES (?,?,?,?,?)',
-                   (name,email,'Career interest: '+role,message,'Careers'))
+                   (name,email,career_subject,message,'Careers'))
         db.commit()
+        # Career submissions use the same admin alert and applicant confirmation.
+        notify_new_submission(name, email, career_subject, message, 'Careers')
         flash('Your career interest has been submitted. Thank you.','success')
         return redirect(url_for('careers'))
     return redirect(url_for('careers'))
@@ -213,7 +269,13 @@ def contact():
         if not all([name,email,subject,message]) or '@' not in email or '.' not in email.rsplit('@',1)[-1]: flash('Please provide valid details in all required fields.','error')
         elif len(name)>100 or len(email)>254 or len(subject)>150 or len(message)>5000: flash('One or more fields exceed the allowed length.','error')
         else:
-            db=get_db(); db.execute('INSERT INTO inquiries (name,email,subject,message,division) VALUES (?,?,?,?,?)',(name,email,subject,message,division[:80])); db.commit(); flash('Your inquiry has been submitted. Thank you for contacting AWADHYA.','success'); return redirect(url_for('contact'))
+            db=get_db()
+            db.execute('INSERT INTO inquiries (name,email,subject,message,division) VALUES (?,?,?,?,?)',(name,email,subject,message,division[:80]))
+            db.commit()
+            # Email failures never undo or block the saved enquiry.
+            notify_new_submission(name, email, subject, message, division[:80])
+            flash('Your inquiry has been submitted. Thank you for contacting AWADHYA.','success')
+            return redirect(url_for('contact'))
     return render_template('contact.html')
 @app.route('/admin/login', methods=['GET','POST'])
 def admin_login():
