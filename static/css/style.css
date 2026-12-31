@@ -1932,11 +1932,62 @@ button {
 }
 
 /* =========================================================
-   26. admin Job Form overview 
+   28.  AWADHYA — CONTENT EDITOR REFINEMENTS 
    ========================================================= */
 
+
+
+.editor-content-block {
+    margin-top: 22px;
+}
+
+.editor-content-block .editor-field {
+    margin-bottom: 0;
+}
+
+.publish-option-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.content-editor-form .editor-section:first-child {
+    padding-top: 34px;
+}
+
+.content-editor-form .editor-section:last-of-type {
+    border-bottom: 0;
+}
+
+.editor-actions {
+    position: relative;
+}
+
+.editor-actions .admin-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    min-width: 160px;
+}
+
+.editor-actions .admin-primary span {
+    font-size: 16px;
+}
+
+@media (max-width: 650px) {
+    .content-editor .admin-heading {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 18px;
+    }
+
+    .editor-content-block {
+        margin-top: 18px;
+    }
+}
+
 /* =========================================================
-   AWADHYA ADMIN — CONTENT EDITOR
+  26  AWADHYA ADMIN — CONTENT EDITOR
    ========================================================= */
 
 .content-editor {
