@@ -1,11 +1,229 @@
-{% extends 'admin_base.html' %}{% block title %}Job listing · AWADHYA Admin{% endblock %}{% block admin_content %}<main class="admin-layout"><div class="admin-heading"><div><p class="admin-eyebrow">CAREERS / CONTENT MANAGEMENT</p><h1>{{ 'Edit' if job else 'Add' }} job listing</h1></div><a class="admin-export" href="{{ url_for('admin_jobs') }}">← Back</a></div>{% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="admin-alert {{ category }}">{{ message }}</div>{% endfor %}{% endwith %}<form method="post" class="admin-panel admin-login-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Job title<input name="title" required value="{{ job.title if job else '' }}"></label><label>Department / Team<input name="team" required value="{{ job.team if job else '' }}" placeholder="AWADHYA Intelligence"></label><label>Emp
-<label for="duration">Job Duration</label>
-<input
-    type="text"
-    id="duration"
-    name="duration"
-    maxlength="100"
-    value="{{ job.duration if job and job.duration else '' }}"
-    placeholder="e.g. 3 Months, 6 Months, Permanent"
->
-loyment type<input name="job_type" required value="{{ job.job_type if job else '' }}" placeholder="Full-time / Internship / Contract"></label><label>Location<input name="location" value="{{ job.location if job else 'Remote / India' }}"></label><label>Description<textarea name="description" rows="5" required>{{ job.description if job else '' }}</textarea></label><label>Requirements<textarea name="requirements" rows="4">{{ job.requirements if job else '' }}</textarea></label><label>Application deadline<input type="date" name="deadline" value="{{ job.deadline if job else '' }}"></label><label>Status<select name="status"><option {% if not job or job.status=='Draft' %}selected{% endif %}>Draft</option><option {% if job and job.status=='Published' %}selected{% endif %}>Published</option><option {% if job and job.status=='Closed' %}selected{% endif %}>Closed</option></select></label><button class="admin-primary" type="submit">Save job listing</button></form></main>{% endblock %}
+
+{% extends 'admin_base.html' %}
+
+{% block title %}Job Listing · AWADHYA Admin{% endblock %}
+
+{% block admin_content %}
+
+<main class="admin-layout">
+
+    <!-- HEADER -->
+    <div class="admin-heading">
+        <div>
+            <p class="admin-eyebrow">CAREERS / CONTENT MANAGEMENT</p>
+            <h1>{{ 'Edit' if job else 'Add' }} job listing</h1>
+        </div>
+
+        <a class="admin-export" href="{{ url_for('admin_jobs') }}">
+            ← Back
+        </a>
+    </div>
+
+
+    <!-- FLASH MESSAGES -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <div class="admin-alert {{ category }}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endwith %}
+
+
+    <!-- JOB FORM -->
+    <form method="post" class="admin-panel admin-login-form">
+
+        <input type="hidden"
+               name="csrf_token"
+               value="{{ csrf_token() }}">
+
+
+        <!-- BASIC INFORMATION -->
+        <div class="admin-form-section">
+            <h2>Basic Information</h2>
+            <p>Enter the position title and department details.</p>
+        </div>
+
+        <label>
+            Job Title *
+
+            <input
+                name="title"
+                required
+                maxlength="200"
+                value="{{ job.title if job else '' }}"
+                placeholder="e.g. Python Developer"
+            >
+        </label>
+
+
+        <label>
+            Division / Department *
+
+            <select name="team" required>
+
+                <option value="">Select division</option>
+
+                {% for team in [
+                    'AWADHYA Intelligence',
+                    'AWADHYA Security',
+                    'AWADHYA Interactive',
+                    'AWADHYA Custom Software'
+                ] %}
+
+                <option value="{{ team }}"
+                    {% if job and job.team == team %}selected{% endif %}>
+                    {{ team }}
+                </option>
+
+                {% endfor %}
+
+            </select>
+        </label>
+
+
+        <!-- EMPLOYMENT DETAILS -->
+        <div class="admin-form-section">
+            <h2>Employment Details</h2>
+            <p>Specify the duration, employment type and work location.</p>
+        </div>
+
+
+        <label>
+            Job Duration *
+
+            <input
+                type="text"
+                name="duration"
+                maxlength="100"
+                required
+                value="{{ job.duration if job and job.duration else '' }}"
+                placeholder="e.g. 3 Months, 6 Months, Permanent"
+            >
+        </label>
+
+
+        <label>
+            Employment Type *
+
+            <select name="job_type" required>
+
+                <option value="">Select employment type</option>
+
+                {% for type in [
+                    'Full-time',
+                    'Part-time',
+                    'Internship',
+                    'Contract',
+                    'Freelance',
+                    'Remote',
+                    'Apprenticeship'
+                ] %}
+
+                <option value="{{ type }}"
+                    {% if job and job.job_type == type %}selected{% endif %}>
+                    {{ type }}
+                </option>
+
+                {% endfor %}
+
+            </select>
+        </label>
+
+
+        <label>
+            Location
+
+            <input
+                name="location"
+                maxlength="150"
+                value="{{ job.location if job and job.location else 'Remote / India' }}"
+                placeholder="Remote / India"
+            >
+        </label>
+
+
+        <!-- JOB DESCRIPTION -->
+        <div class="admin-form-section">
+            <h2>Job Description</h2>
+            <p>Describe the role and what the selected candidate will do.</p>
+        </div>
+
+
+        <label>
+            Description *
+
+            <textarea
+                name="description"
+                rows="6"
+                maxlength="10000"
+                required
+                placeholder="Describe responsibilities, projects and expectations..."
+            >{{ job.description if job else '' }}</textarea>
+        </label>
+
+
+        <label>
+            Requirements
+
+            <textarea
+                name="requirements"
+                rows="6"
+                maxlength="10000"
+                placeholder="Enter skills, qualifications and experience requirements..."
+            >{{ job.requirements if job else '' }}</textarea>
+        </label>
+
+
+        <!-- APPLICATION SETTINGS -->
+        <div class="admin-form-section">
+            <h2>Application Settings</h2>
+            <p>Manage the application deadline and publication status.</p>
+        </div>
+
+
+        <label>
+            Application Deadline
+
+            <input
+                type="date"
+                name="deadline"
+                value="{{ job.deadline if job and job.deadline else '' }}"
+            >
+        </label>
+
+
+        <label>
+            Listing Status
+
+            <select name="status">
+
+                <option value="Draft"
+                    {% if not job or job.status == 'Draft' %}selected{% endif %}>
+                    Draft — Not visible publicly
+                </option>
+
+                <option value="Published"
+                    {% if job and job.status == 'Published' %}selected{% endif %}>
+                    Published — Visible publicly
+                </option>
+
+                <option value="Closed"
+                    {% if job and job.status == 'Closed' %}selected{% endif %}>
+                    Closed — No longer accepting applications
+                </option>
+
+            </select>
+        </label>
+
+
+        <!-- ACTION -->
+        <button class="admin-primary" type="submit">
+            {{ 'Update' if job else 'Save' }} Job Listing
+        </button>
+
+    </form>
+
+</main>
+
+{% endblock %}
