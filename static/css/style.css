@@ -1931,6 +1931,228 @@ button {
 
 }
 
+/* =========================================================
+   26. admin Job Form overview 
+   ========================================================= */
+
+/* =========================================================
+   AWADHYA ADMIN — CONTENT EDITOR
+   ========================================================= */
+
+.content-editor {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding-bottom: 70px;
+}
+
+.admin-subtitle {
+    color: #718399;
+    font-size: 13px;
+    margin-top: 8px;
+    line-height: 1.6;
+}
+
+.content-editor-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
+}
+
+.editor-section {
+    padding: 30px;
+    border-bottom: 1px solid #e5edf5;
+}
+
+.editor-section-heading {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 26px;
+}
+
+.editor-number {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: #eaf5ff;
+    color: #176eb1;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.editor-section-heading h2 {
+    margin: 0 0 5px;
+    font: 650 19px 'Manrope', sans-serif;
+    color: #193a59;
+}
+
+.editor-section-heading p {
+    margin: 0;
+    color: #788b9e;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.editor-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+}
+
+.editor-field {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    color: #38536e;
+    font-size: 12px;
+    font-weight: 650;
+    margin-bottom: 20px;
+}
+
+.editor-field:last-child {
+    margin-bottom: 0;
+}
+
+.editor-field input,
+.editor-field textarea,
+.editor-field select {
+    width: 100%;
+    padding: 13px 14px;
+    background: #fff;
+    border: 1px solid #d6e1eb;
+    border-radius: 8px;
+    color: #193a59;
+    font: 400 13px 'DM Sans', sans-serif;
+    outline: none;
+    transition: border-color .2s, box-shadow .2s;
+}
+
+.editor-field textarea {
+    min-height: 100px;
+    resize: vertical;
+    line-height: 1.7;
+}
+
+.editor-field input:focus,
+.editor-field textarea:focus,
+.editor-field select:focus {
+    border-color: #4995cf;
+    box-shadow: 0 0 0 3px #e6f4ff;
+}
+
+.editor-field input:disabled {
+    background: #f3f7fa;
+    color: #8294a5;
+    cursor: not-allowed;
+}
+
+.editor-field small,
+.publish-option small {
+    color: #8394a5;
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1.6;
+}
+
+.full-width {
+    grid-column: 1 / -1;
+}
+
+.publishing-section {
+    background: #f9fbfd;
+}
+
+.publish-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 18px;
+    background: #fff;
+    border: 1px solid #dce7f1;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.publish-option input {
+    width: 17px;
+    height: 17px;
+    margin-top: 3px;
+    accent-color: #176eb1;
+}
+
+.publish-option span {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.publish-option strong {
+    color: #234766;
+    font-size: 13px;
+}
+
+.editor-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+    padding: 24px 30px;
+    background: #fff;
+}
+
+.admin-cancel {
+    padding: 12px 18px;
+    border: 1px solid #d6e1eb;
+    border-radius: 8px;
+    color: #526b83;
+    font-size: 12px;
+}
+
+.admin-cancel:hover {
+    background: #f3f8fc;
+}
+
+.editor-actions .admin-primary {
+    padding: 13px 23px;
+    border: 0;
+    border-radius: 8px;
+    background: #176eb1;
+    color: white;
+    font-size: 12px;
+    font-weight: 700;
+    transition: background .2s;
+}
+
+.editor-actions .admin-primary:hover {
+    background: #10558c;
+}
+
+@media (max-width: 650px) {
+    .editor-section {
+        padding: 22px 18px;
+    }
+
+    .editor-grid {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+
+    .editor-actions {
+        padding: 20px 18px;
+        flex-direction: column-reverse;
+    }
+
+    .editor-actions .admin-primary,
+    .editor-actions .admin-cancel {
+        width: 100%;
+        text-align: center;
+    }
+}
 
 /* =========================================================
    END OF AWADHYA™ MASTER STYLESHEET
