@@ -2461,7 +2461,14 @@ def sitemap():
         mimetype="application/xml",
     )
 
-
+# ============================================================
+# Job
+# ============================================================
+@app.route("/admin/jobs/new", methods=["GET", "POST"])
+@app.route("/admin/jobs/<int:job_id>/edit", methods=["GET", "POST"])
+@admin_required
+def admin_job_edit(job_id=None):
+    # Function code goes here
 # ============================================================
 # ROBOTS.TXT
 # ============================================================
