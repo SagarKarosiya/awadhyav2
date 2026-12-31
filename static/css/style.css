@@ -92,6 +92,62 @@ body{background:#fff;color:#172b45;font-family:'DM Sans',sans-serif}
 .policy-sections article{padding:0 0 28px;margin-bottom:26px;border-bottom:1px solid #e0e9f1}
 .policy-sections h2{font-size:24px;margin:0 0 12px;color:#1a3c5c}
 .policy-sections p{font-size:14px;line-height:1.85;color:#607990}
+
+/* AWADHYA — Scroll Reveal */
+
+.section,
+.division-card,
+.page-hero {
+    opacity: 0;
+    transform: translateY(24px);
+    transition:
+        opacity 0.7s ease,
+        transform 0.7s cubic-bezier(0.2, 0.65, 0.3, 1);
+}
+
+.section.in-view,
+.division-card.in-view,
+.page-hero.in-view {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* Navigation toggle */
+
+.menu-toggle {
+    cursor: pointer;
+    transition: transform 0.25s ease;
+}
+
+.menu-toggle.active {
+    transform: rotate(90deg);
+}
+
+/* Smooth scrolling */
+
+html {
+    scroll-behavior: smooth;
+}
+
+/* Accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+
+    .section,
+    .division-card,
+    .page-hero {
+        opacity: 1;
+        transform: none;
+    }
+}
+
 .policy-note{margin:28px 0}
 @media(max-width:850px){.footer-main{grid-template-columns:1fr 1fr;gap:30px}.v5-opportunity-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.policy-layout{grid-template-columns:1fr;gap:35px}.policy-layout aside{position:static;flex-direction:row;flex-wrap:wrap}}
 @media(max-width:650px){.nav{background:#fff;border-bottom:1px solid #dce6f0}.footer-main{grid-template-columns:1fr 1fr;gap:26px}.footer-brand-column{grid-column:1/-1}.footer-bottom{flex-direction:column}.v5-opportunity-grid{grid-template-columns:1fr}.page-hero{padding-top:155px}.hero{background:radial-gradient(ellipse at 75% 55%,#d7efff 0,transparent 45%),linear-gradient(115deg,#fff,#f3f9ff)}.hero h1{font-size:48px}.division-hero{background:#f4faff!important}.career-hero{padding-bottom:70px}}
