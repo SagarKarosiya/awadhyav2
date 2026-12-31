@@ -1,1 +1,297 @@
-{% extends 'admin_base.html' %}{% block title %}{{ 'Edit' if editing else 'Add' }} {{ kind }} · AWADHYA{% endblock %}{% block admin_content %}<main class="admin-layout"><div class="admin-heading"><div><p class="admin-eyebrow">CONTENT MANAGEMENT / {{ kind|upper }}</p><h1>{{ 'Edit' if editing else 'Add' }} {{ kind }}</h1></div><a class="admin-export" href="{{ url_for('admin_manage',kind=kind) }}">← Back</a></div>{% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="admin-alert {{ category }}">{{ message }}</div>{% endfor %}{% endwith %}<form method="post" class="admin-panel admin-login-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Title<input name="title" required value="{{ item.get('title','') }}"></label><label>URL slug<input name="slug" value="{{ content_slug if editing else '' }}" placeholder="generated-from-title"></label><label>Department name<input name="department" value="{{ item.get('department','AWADHYA') }}" required></label><label>Department URL slug<input name="department_slug" value="{{ item.get('slug','') }}" placeholder="intelligence / security / interactive / custom-software"></label><label>Description<textarea name="description" rows="4" required>{{ item.get('description','') }}</textarea></label>{% if kind=='project' %}<label>Project status<input name="status" value="{{ item.get('status','In development') }}"></label><label>Overview<textarea name="overview" rows="4">{{ item.get('overview','') }}</textarea></label><label>Highlights (one per line)<textarea name="highlights" rows="5">{{ item.get('highlights',[])|join('\n') if item.get('highlights') is iterable and item.get('highlights') is not string else item.get('highlights','') }}</textarea></label>{% else %}<label>Deliverables (one per line)<textarea name="deliverables" rows="5">{{ item.get('deliverables',[])|join('\n') if item.get('deliverables') is iterable and item.get('deliverables') is not string else item.get('deliverables','') }}</textarea></label>{% endif %}<label style="display:flex;align-items:center;gap:10px"><input type="checkbox" name="published" {% if published %}checked{% endif %} style="width:auto"> Publish on public website</label><button class="admin-primary" type="submit">Save {{ kind }}</button></form></main>{% endblock %}
+
+{% extends 'admin_base.html' %}
+
+{% block title %}
+    {{ 'Edit' if editing else 'Add' }} {{ kind|title }} · AWADHYA
+{% endblock %}
+
+{% block admin_content %}
+
+<main class="admin-layout content-editor">
+
+    <!-- PAGE HEADER -->
+    <div class="admin-heading">
+        <div>
+            <p class="admin-eyebrow">CONTENT MANAGEMENT / {{ kind|upper }}</p>
+            <h1>{{ 'Edit' if editing else 'Add' }} {{ kind|title }}</h1>
+            <p class="admin-subtitle">
+                Manage the information displayed on the AWADHYA public website.
+            </p>
+        </div>
+
+        <a class="admin-export" href="{{ url_for('admin_manage', kind=kind) }}">
+            ← Back to {{ kind|title }}s
+        </a>
+    </div>
+
+
+    <!-- FLASH MESSAGES -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <div class="admin-alert {{ category }}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endwith %}
+
+
+    <!-- CONTENT FORM -->
+    <form method="post" class="admin-panel admin-login-form content-editor-form">
+
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+
+        <!-- SECTION 1: BASIC INFORMATION -->
+        <section class="editor-section">
+
+            <div class="editor-section-heading">
+                <span class="editor-number">01</span>
+                <div>
+                    <h2>Basic information</h2>
+                    <p>Set the title and URL for this content.</p>
+                </div>
+            </div>
+
+            <div class="editor-grid">
+
+                <label class="editor-field full-width">
+                    Title
+                    <input
+                        type="text"
+                        name="title"
+                        required
+                        maxlength="180"
+                        value="{{ item.get('title', '') }}"
+                        placeholder="Enter {{ kind }} title"
+                    >
+                </label>
+
+                <label class="editor-field">
+                    URL slug
+                    <input
+                        type="text"
+                        name="slug"
+                        value="{{ content_slug if editing else '' }}"
+                        placeholder="generated-from-title"
+                    >
+                    <small>Used in the public page URL.</small>
+                </label>
+
+                <label class="editor-field">
+                    Content type
+                    <input type="text" value="{{ kind|title }}" disabled>
+                    <small>This is determined by the content section.</small>
+                </label>
+
+            </div>
+        </section>
+
+
+        <!-- SECTION 2: DEPARTMENT -->
+        <section class="editor-section">
+
+            <div class="editor-section-heading">
+                <span class="editor-number">02</span>
+                <div>
+                    <h2>Department information</h2>
+                    <p>Connect this content to an AWADHYA department.</p>
+                </div>
+            </div>
+
+            <div class="editor-grid">
+
+                <label class="editor-field">
+                    Department name
+                    <input
+                        type="text"
+                        name="department"
+                        required
+                        value="{{ item.get('department', 'AWADHYA') }}"
+                        placeholder="AWADHYA Intelligence"
+                    >
+                </label>
+
+                <label class="editor-field">
+                    Department URL slug
+                    <input
+                        type="text"
+                        name="department_slug"
+                        value="{{ item.get('slug', '') }}"
+                        placeholder="intelligence"
+                    >
+                    <small>
+                        Example: intelligence, security, interactive, custom-software.
+                    </small>
+                </label>
+
+            </div>
+        </section>
+
+
+        <!-- SECTION 3: DESCRIPTION -->
+        <section class="editor-section">
+
+            <div class="editor-section-heading">
+                <span class="editor-number">03</span>
+                <div>
+                    <h2>Short description</h2>
+                    <p>A concise introduction shown on content cards.</p>
+                </div>
+            </div>
+
+            <label class="editor-field">
+                Description
+                <textarea
+                    name="description"
+                    rows="4"
+                    required
+                    maxlength="1000"
+                    placeholder="Write a short summary. Avoid repeating the detailed overview here."
+                >{{ item.get('description', '') }}</textarea>
+
+                <small>
+                    This is the card summary. Keep it concise and avoid copying the overview.
+                </small>
+            </label>
+
+        </section>
+
+
+        {% if kind == 'project' %}
+
+        <!-- SECTION 4: PROJECT DETAILS -->
+        <section class="editor-section">
+
+            <div class="editor-section-heading">
+                <span class="editor-number">04</span>
+                <div>
+                    <h2>Project details</h2>
+                    <p>Provide the detailed information for the project page.</p>
+                </div>
+            </div>
+
+            <div class="editor-grid">
+
+                <label class="editor-field">
+                    Project status
+                    <input
+                        type="text"
+                        name="status"
+                        value="{{ item.get('status', 'In development') }}"
+                        placeholder="In development"
+                    >
+                </label>
+
+            </div>
+
+            <label class="editor-field">
+                Detailed overview
+                <textarea
+                    name="overview"
+                    rows="7"
+                    placeholder="Explain the project's purpose, functionality, technology and objectives."
+                >{{ item.get('overview', '') }}</textarea>
+
+                <small>
+                    This is the detailed project-page content, not the short card description.
+                </small>
+            </label>
+
+            <label class="editor-field">
+                Project highlights
+                <textarea
+                    name="highlights"
+                    rows="6"
+                    placeholder="Enter one highlight per line."
+                >{{ item.get('highlights', [])|join('\n') if item.get('highlights') is iterable and item.get('highlights') is not string else item.get('highlights', '') }}</textarea>
+
+                <small>
+                    Add important features, technologies or achievements, one per line.
+                </small>
+            </label>
+
+        </section>
+
+        {% else %}
+
+        <!-- SECTION 4: SERVICE DETAILS -->
+        <section class="editor-section">
+
+            <div class="editor-section-heading">
+                <span class="editor-number">04</span>
+                <div>
+                    <h2>Service deliverables</h2>
+                    <p>Describe what the service provides to clients.</p>
+                </div>
+            </div>
+
+            <label class="editor-field">
+                Deliverables
+                <textarea
+                    name="deliverables"
+                    rows="7"
+                    placeholder="Enter one deliverable per line."
+                >{{ item.get('deliverables', [])|join('\n') if item.get('deliverables') is iterable and item.get('deliverables') is not string else item.get('deliverables', '') }}</textarea>
+
+                <small>
+                    Each line can represent an individual service deliverable.
+                </small>
+            </label>
+
+        </section>
+
+        {% endif %}
+
+
+        <!-- SECTION 5: PUBLISHING -->
+        <section class="editor-section publishing-section">
+
+            <div class="editor-section-heading">
+                <span class="editor-number">05</span>
+                <div>
+                    <h2>Publishing</h2>
+                    <p>Control whether this content appears publicly.</p>
+                </div>
+            </div>
+
+            <label class="publish-option">
+
+                <input
+                    type="checkbox"
+                    name="published"
+                    {% if published %}checked{% endif %}
+                >
+
+                <span>
+                    <strong>Publish on public website</strong>
+                    <small>
+                        When enabled, this content can appear on the AWADHYA website.
+                    </small>
+                </span>
+
+            </label>
+
+        </section>
+
+
+        <!-- FORM ACTIONS -->
+        <div class="editor-actions">
+
+            <a
+                class="admin-cancel"
+                href="{{ url_for('admin_manage', kind=kind) }}"
+            >
+                Cancel
+            </a>
+
+            <button class="admin-primary" type="submit">
+                Save {{ kind|title }}
+            </button>
+
+        </div>
+
+    </form>
+
+</main>
+
+{% endblock %}
