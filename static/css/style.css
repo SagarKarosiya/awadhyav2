@@ -2205,6 +2205,304 @@ button {
     }
 }
 
+
+
+/* =========================================================
+   AWADHYA™ — ANIMATED HERO DISC
+   ========================================================= */
+
+.hero-disc {
+    position: absolute;
+    width: clamp(300px, 43vw, 590px);
+    aspect-ratio: 1;
+    right: 7%;
+    top: 50%;
+    transform: translateY(-50%);
+    display: grid;
+    place-items: center;
+    z-index: 1;
+    pointer-events: none;
+}
+
+/* Main disc */
+
+.disc-body {
+    position: relative;
+    width: 78%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    overflow: hidden;
+
+    background:
+        radial-gradient(circle at 35% 27%,
+            rgba(255,255,255,.95),
+            transparent 23%),
+        conic-gradient(
+            from 0deg,
+            #d7eafa,
+            #5c9dca,
+            #e9f5ff,
+            #4389bc,
+            #c7e3f7,
+            #75acd2,
+            #eaf5ff,
+            #d7eafa
+        );
+
+    border: 1px solid rgba(255,255,255,.9);
+
+    box-shadow:
+        0 25px 80px rgba(25,94,145,.19),
+        0 0 55px rgba(78,157,213,.18),
+        inset 0 0 35px rgba(255,255,255,.75);
+
+    animation: awadhya-disc-spin 28s linear infinite;
+}
+
+/* Metallic outer edge */
+
+.disc-rim {
+    position: absolute;
+    inset: 2%;
+    border-radius: 50%;
+    border: 8px solid rgba(255,255,255,.45);
+    box-shadow:
+        inset 0 0 20px rgba(22,82,130,.15),
+        0 0 15px rgba(255,255,255,.5);
+}
+
+/* Disc surface texture */
+
+.disc-pattern {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+
+    background:
+        repeating-radial-gradient(
+            circle,
+            transparent 0,
+            transparent 8px,
+            rgba(255,255,255,.17) 9px,
+            transparent 10px
+        ),
+        conic-gradient(
+            from 45deg,
+            transparent,
+            rgba(255,255,255,.5),
+            transparent,
+            rgba(22,92,145,.12),
+            transparent
+        );
+
+    opacity: .85;
+}
+
+/* Concentric rings */
+
+.disc-ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,.65);
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.disc-ring-one {
+    width: 86%;
+    height: 86%;
+}
+
+.disc-ring-two {
+    width: 70%;
+    height: 70%;
+    border-color: rgba(33,105,157,.25);
+}
+
+.disc-ring-three {
+    width: 54%;
+    height: 54%;
+    border-color: rgba(255,255,255,.8);
+}
+
+/* AWADHYA centre */
+
+.disc-center {
+    position: absolute;
+    width: 31%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+
+    background:
+        radial-gradient(circle at 35% 25%,
+            #ffffff,
+            #e8f5ff 55%,
+            #c5e1f5);
+
+    border: 2px solid rgba(255,255,255,.95);
+
+    box-shadow:
+        0 0 30px rgba(255,255,255,.85),
+        inset 0 0 18px rgba(48,120,175,.15);
+}
+
+.disc-center-mark {
+    font: 700 clamp(25px, 4vw, 45px)/1 'Manrope', sans-serif;
+    color: #1769aa;
+    letter-spacing: -.08em;
+}
+
+.disc-center-name {
+    font: 800 clamp(6px, .8vw, 10px) 'Manrope', sans-serif;
+    color: #244c6c;
+    letter-spacing: .18em;
+}
+
+.disc-center-caption {
+    font-size: 5px;
+    letter-spacing: .12em;
+    color: #64839d;
+}
+
+/* Orbit around the disc */
+
+.disc-orbit {
+    position: absolute;
+    width: 100%;
+    height: 38%;
+    border: 1px solid rgba(45,127,184,.32);
+    border-radius: 50%;
+    transform: rotate(-28deg);
+    box-shadow: 0 0 18px rgba(76,156,210,.15);
+    animation: awadhya-orbit-pulse 5s ease-in-out infinite;
+}
+
+/* Ambient light */
+
+.disc-light {
+    position: absolute;
+    width: 75%;
+    height: 75%;
+    border-radius: 50%;
+    background: #65b5ed;
+    filter: blur(90px);
+    opacity: .17;
+    z-index: -1;
+    animation: awadhya-light-pulse 6s ease-in-out infinite;
+}
+
+/* Small orbiting particle */
+
+.disc-particle {
+    position: absolute;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow:
+        0 0 12px #58a9df,
+        0 0 25px #58a9df;
+    top: 12%;
+    right: 16%;
+    animation: awadhya-particle 8s linear infinite;
+}
+
+/* Animations */
+
+@keyframes awadhya-disc-spin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes awadhya-orbit-pulse {
+    0%, 100% {
+        opacity: .5;
+        scale: 1;
+    }
+    50% {
+        opacity: 1;
+        scale: 1.04;
+    }
+}
+
+@keyframes awadhya-light-pulse {
+    0%, 100% {
+        opacity: .12;
+        scale: .9;
+    }
+    50% {
+        opacity: .25;
+        scale: 1.1;
+    }
+}
+
+@keyframes awadhya-particle {
+    from {
+        transform: rotate(0deg) translateX(18px) rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg) translateX(18px) rotate(-360deg);
+    }
+}
+
+/* Tablet */
+
+@media (max-width: 850px) {
+    .hero-disc {
+        width: 390px;
+        right: -5%;
+        top: 55%;
+        opacity: .75;
+    }
+}
+
+/* Mobile */
+
+@media (max-width: 650px) {
+    .hero-disc {
+        width: 290px;
+        right: -85px;
+        top: 58%;
+        opacity: .38;
+    }
+
+    .disc-body {
+        width: 82%;
+    }
+
+    .disc-center-caption {
+        display: none;
+    }
+
+    .hero-inner {
+        z-index: 3;
+    }
+}
+
+/* Reduced motion accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+    .disc-body,
+    .disc-orbit,
+    .disc-light,
+    .disc-particle {
+        animation: none !important;
+    }
+}
 /* =========================================================
    END OF AWADHYA™ MASTER STYLESHEET
    ========================================================= */
