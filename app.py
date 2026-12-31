@@ -2066,11 +2066,40 @@ def admin_job_edit(job_id=None):
 
     if request.method == "POST":
 
+        
+@app.route(
+    "/admin/jobs/new",
+    methods=["GET", "POST"],
+)
+@app.route(
+    "/admin/jobs/<int:job_id>/edit",
+    methods=["GET", "POST"],
+)
+@admin_required
+def admin_job_edit(job_id=None):
+
+    db = get_db()
+
+    job = None
+
+    if job_id:
+        job = db.execute("""
+            SELECT *
+            FROM job_listings
+            WHERE id = %s
+        """, (job_id,)).fetchone()
+
+    if job_id and not job:
+        abort(404)
+
+    if request.method == "POST":
+
         fields = [
             request.form.get(key, "").strip()
             for key in (
                 "title",
                 "team",
+                "duration",
                 "job_type",
                 "location",
                 "description",
@@ -2079,6 +2108,82 @@ def admin_job_edit(job_id=None):
                 "status",
             )
         ]
+
+        (
+            title,
+            team,
+            duration,
+            job_type,
+            location,
+            description,
+            requirements,
+            deadline,
+            status,
+        ) = fields
+
+        if (
+            not title
+            or not team
+            or not job_type
+            or not description
+            or status not in ("Draft", "Published", "Closed")
+        ):
+            flash(
+                "Complete the required fields and choose a valid status.",
+                "error",
+            )
+
+        elif job:
+
+            db.execute("""
+                UPDATE job_listings
+                SET title = %s,
+                    team = %s,
+                    duration = %s,
+                    job_type = %s,
+                    location = %s,
+                    description = %s,
+                    requirements = %s,
+                    deadline = %s,
+                    status = %s
+                WHERE id = %s
+            """, (*fields, job_id))
+
+            db.commit()
+
+            flash("Job listing updated.", "success")
+
+            return redirect(url_for("admin_jobs"))
+
+        else:
+
+            db.execute("""
+                INSERT INTO job_listings
+                (
+                    title,
+                    team,
+                    duration,
+                    job_type,
+                    location,
+                    description,
+                    requirements,
+                    deadline,
+                    status
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """, fields)
+
+            db.commit()
+
+            flash("Job listing created.", "success")
+
+            return redirect(url_for("admin_jobs"))
+
+    return render_template(
+        "admin_job_form.html",
+        job=job,
+    )
+
 
         (
             title,
