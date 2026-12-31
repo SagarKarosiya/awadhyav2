@@ -425,3 +425,50 @@ html {
         padding: 30px 22px;
     }
 }
+
+/* AWADHYA Admin — Job Form Sections */
+
+.admin-form-section {
+    grid-column: 1 / -1;
+    padding-top: 22px;
+    margin-top: 12px;
+    border-top: 1px solid #e6ebf1;
+}
+
+.admin-form-section h2 {
+    font-size: 19px;
+    color: #20364e;
+    margin: 0 0 6px;
+}
+
+.admin-form-section p {
+    color: #7b8998;
+    font-size: 13px;
+    margin: 0;
+}
+
+.admin-login-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.admin-login-form input,
+.admin-login-form select,
+.admin-login-form textarea {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.admin-login-form textarea {
+    resize: vertical;
+    min-height: 110px;
+}
+
+.admin-login-form input:focus,
+.admin-login-form select:focus,
+.admin-login-form textarea:focus {
+    outline: none;
+    border-color: #5793ce;
+    box-shadow: 0 0 0 3px rgba(87, 147, 206, 0.12);
+}
