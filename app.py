@@ -10,6 +10,7 @@ import logging
 import urllib.request
 import urllib.error
 import smtplib
+
 from email.message import EmailMessage
 from functools import wraps
 from xml.sax.saxutils import escape
@@ -18,9 +19,18 @@ import psycopg
 from psycopg.rows import dict_row
 
 from flask import (
-    Flask, render_template, request, redirect, url_for,
-    flash, g, session, abort, Response
+    Flask,
+    render_template,
+    request,
+    redirect,
+    url_for,
+    flash,
+    g,
+    session,
+    abort,
+    Response,
 )
+
 from werkzeug.security import check_password_hash
 from flask_wtf.csrf import CSRFProtect
 
@@ -33,7 +43,9 @@ DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 
 if DATABASE_URL.startswith("postgres://"):
     DATABASE_URL = DATABASE_URL.replace(
-        "postgres://", "postgresql://", 1
+        "postgres://",
+        "postgresql://",
+        1,
     )
 
 if not DATABASE_URL:
@@ -47,7 +59,7 @@ app = Flask(__name__, instance_relative_config=True)
 app.config.update(
     SECRET_KEY=os.environ.get(
         "SECRET_KEY",
-        "dev-only-change-this-secret-before-deploying"
+        "dev-only-change-this-secret-before-deploying",
     ),
     MAX_CONTENT_LENGTH=1 * 1024 * 1024,
     SESSION_COOKIE_HTTPONLY=True,
@@ -98,17 +110,30 @@ def close_db(error=None):
 # EMAIL NOTIFICATIONS
 # ============================================================
 
-def send_notification_email(recipient, subject, body, reply_to=None):
+def send_notification_email(
+    recipient,
+    subject,
+    body,
+    reply_to=None,
+):
     """
     Send email through Resend HTTPS API when configured.
     SMTP is retained as a fallback.
     """
 
-    sender = os.environ.get("MAIL_DEFAULT_SENDER", "").strip()
-    resend_api_key = os.environ.get("RESEND_API_KEY", "").strip()
+    sender = os.environ.get(
+        "MAIL_DEFAULT_SENDER",
+        "",
+    ).strip()
+
+    resend_api_key = os.environ.get(
+        "RESEND_API_KEY",
+        "",
+    ).strip()
 
     # Resend HTTPS API
     if resend_api_key:
+
         if not recipient or not sender:
             app.logger.error(
                 "Email skipped: recipient or MAIL_DEFAULT_SENDER missing."
@@ -118,7 +143,11 @@ def send_notification_email(recipient, subject, body, reply_to=None):
         payload = {
             "from": sender,
             "to": [recipient],
-            "subject": subject.replace("\r", " ").replace("\n", " ")[:180],
+            "subject": subject.replace(
+                "\r", " "
+            ).replace(
+                "\n", " "
+            )[:180],
             "text": body,
         }
 
@@ -137,9 +166,14 @@ def send_notification_email(recipient, subject, body, reply_to=None):
         )
 
         try:
-            with urllib.request.urlopen(req, timeout=20) as response:
+            with urllib.request.urlopen(
+                req,
+                timeout=20,
+            ) as response:
+
                 response_body = response.read().decode(
-                    "utf-8", errors="replace"
+                    "utf-8",
+                    errors="replace",
                 )
 
                 if 200 <= response.status < 300:
@@ -154,39 +188,56 @@ def send_notification_email(recipient, subject, body, reply_to=None):
                     response.status,
                     response_body[:1000],
                 )
+
                 return False
 
         except urllib.error.HTTPError as exc:
+
             error_body = exc.read().decode(
-                "utf-8", errors="replace"
+                "utf-8",
+                errors="replace",
             )
+
             app.logger.error(
                 "Resend HTTP error %s: %s",
                 exc.code,
                 error_body[:1000],
             )
+
             return False
 
         except Exception:
+
             app.logger.exception(
                 "Unable to send email through Resend."
             )
+
             return False
 
     # SMTP fallback
     mail_host = os.environ.get(
-        "MAIL_SERVER", "smtp.gmail.com"
+        "MAIL_SERVER",
+        "smtp.gmail.com",
     ).strip()
 
     try:
-        mail_port = int(os.environ.get("MAIL_PORT", "587"))
+        mail_port = int(
+            os.environ.get("MAIL_PORT", "587")
+        )
     except ValueError:
-        app.logger.error("MAIL_PORT must be a valid number.")
+        app.logger.error(
+            "MAIL_PORT must be a valid number."
+        )
         return False
 
-    mail_username = os.environ.get("MAIL_USERNAME", "").strip()
+    mail_username = os.environ.get(
+        "MAIL_USERNAME",
+        "",
+    ).strip()
+
     mail_password = os.environ.get(
-        "MAIL_PASSWORD", ""
+        "MAIL_PASSWORD",
+        "",
     ).replace(" ", "").strip()
 
     sender = sender or mail_username
@@ -204,9 +255,13 @@ def send_notification_email(recipient, subject, body, reply_to=None):
         return False
 
     message = EmailMessage()
+
     message["Subject"] = subject.replace(
         "\r", " "
-    ).replace("\n", " ")[:180]
+    ).replace(
+        "\n", " "
+    )[:180]
+
     message["From"] = sender
     message["To"] = recipient
 
@@ -216,30 +271,55 @@ def send_notification_email(recipient, subject, body, reply_to=None):
     message.set_content(body)
 
     try:
-        with smtplib.SMTP(mail_host, mail_port, timeout=15) as smtp:
+        with smtplib.SMTP(
+            mail_host,
+            mail_port,
+            timeout=15,
+        ) as smtp:
+
             smtp.ehlo()
             smtp.starttls()
             smtp.ehlo()
-            smtp.login(mail_username, mail_password)
+
+            smtp.login(
+                mail_username,
+                mail_password,
+            )
+
             smtp.send_message(message)
 
         app.logger.info(
-            "AWADHYA email sent successfully to %s.", recipient
+            "AWADHYA email sent successfully to %s.",
+            recipient,
         )
+
         return True
 
     except Exception:
-        app.logger.exception("Unable to send SMTP notification.")
+
+        app.logger.exception(
+            "Unable to send SMTP notification."
+        )
+
         return False
 
 
-def notify_new_submission(name, email, subject, message, division):
+def notify_new_submission(
+    name,
+    email,
+    subject,
+    message,
+    division,
+):
+
     admin_email = os.environ.get(
         "ADMIN_EMAIL",
-        "awadhya.official@gmail.com"
+        "awadhya.official@gmail.com",
     ).strip()
 
-    admin_subject = f"New AWADHYA website enquiry: {subject}"
+    admin_subject = (
+        f"New AWADHYA website enquiry: {subject}"
+    )
 
     admin_body = (
         "A new submission was received through the AWADHYA website.\n\n"
@@ -258,7 +338,9 @@ def notify_new_submission(name, email, subject, message, division):
         reply_to=email,
     )
 
-    visitor_subject = "We received your message — AWADHYA"
+    visitor_subject = (
+        "We received your message — AWADHYA"
+    )
 
     visitor_body = (
         f"Hello {name},\n\n"
@@ -789,6 +871,7 @@ def init_db():
     try:
         with db.cursor() as cur:
 
+            # Enquiries
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS inquiries (
                     id BIGSERIAL PRIMARY KEY,
@@ -808,6 +891,7 @@ def init_db():
                 TEXT NOT NULL DEFAULT 'New'
             """)
 
+            # Projects, services and departments
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS site_content (
                     id BIGSERIAL PRIMARY KEY,
@@ -821,11 +905,13 @@ def init_db():
                 )
             """)
 
+            # Jobs, including duration
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS job_listings (
                     id BIGSERIAL PRIMARY KEY,
                     title TEXT NOT NULL,
                     team TEXT NOT NULL,
+                    duration TEXT DEFAULT '',
                     job_type TEXT NOT NULL,
                     location TEXT DEFAULT 'Remote / India',
                     description TEXT NOT NULL,
@@ -836,11 +922,25 @@ def init_db():
                 )
             """)
 
-            # Seed projects without overwriting existing admin edits.
+            # Migrate existing job tables safely.
+            cur.execute("""
+                ALTER TABLE job_listings
+                ADD COLUMN IF NOT EXISTS duration TEXT DEFAULT ''
+            """)
+
+            # Seed projects without overwriting admin edits.
             for slug, item in PROJECTS.items():
+
                 cur.execute("""
                     INSERT INTO site_content
-                    (content_type, slug, title, data, published, sort_order)
+                    (
+                        content_type,
+                        slug,
+                        title,
+                        data,
+                        published,
+                        sort_order
+                    )
                     VALUES (%s, %s, %s, %s, TRUE, 0)
                     ON CONFLICT (content_type, slug) DO NOTHING
                 """, (
@@ -852,9 +952,17 @@ def init_db():
 
             # Seed services.
             for slug, item in SERVICES.items():
+
                 cur.execute("""
                     INSERT INTO site_content
-                    (content_type, slug, title, data, published, sort_order)
+                    (
+                        content_type,
+                        slug,
+                        title,
+                        data,
+                        published,
+                        sort_order
+                    )
                     VALUES (%s, %s, %s, %s, TRUE, 0)
                     ON CONFLICT (content_type, slug) DO NOTHING
                 """, (
@@ -866,9 +974,17 @@ def init_db():
 
             # Seed departments.
             for slug, item in DIVISIONS.items():
+
                 cur.execute("""
                     INSERT INTO site_content
-                    (content_type, slug, title, data, published, sort_order)
+                    (
+                        content_type,
+                        slug,
+                        title,
+                        data,
+                        published,
+                        sort_order
+                    )
                     VALUES (%s, %s, %s, %s, TRUE, 0)
                     ON CONFLICT (content_type, slug) DO NOTHING
                 """, (
@@ -881,8 +997,13 @@ def init_db():
         db.commit()
 
     except Exception:
+
         db.rollback()
-        app.logger.exception("PostgreSQL database initialization failed.")
+
+        app.logger.exception(
+            "PostgreSQL database initialization failed."
+        )
+
         raise
 
 
@@ -896,11 +1017,17 @@ def initialize_database_before_request():
 # ============================================================
 
 def admin_required(view):
+
     @wraps(view)
     def wrapped(*args, **kwargs):
+
         if not session.get("awadhya_admin"):
+
             return redirect(
-                url_for("admin_login", next=request.path)
+                url_for(
+                    "admin_login",
+                    next=request.path,
+                )
             )
 
         return view(*args, **kwargs)
@@ -909,36 +1036,52 @@ def admin_required(view):
 
 
 def valid_admin_credentials(username, password):
+
     expected_user = os.environ.get(
-        "ADMIN_USERNAME", ""
+        "ADMIN_USERNAME",
+        "",
     ).strip()
 
     password_hash = os.environ.get(
-        "ADMIN_PASSWORD_HASH", ""
+        "ADMIN_PASSWORD_HASH",
+        "",
     ).strip()
 
     return bool(
         expected_user
         and password_hash
-        and secrets.compare_digest(username, expected_user)
-        and check_password_hash(password_hash, password)
+        and secrets.compare_digest(
+            username,
+            expected_user,
+        )
+        and check_password_hash(
+            password_hash,
+            password,
+        )
     )
 
 
 @app.after_request
 def security_headers(response):
+
     response.headers.setdefault(
-        "X-Content-Type-Options", "nosniff"
+        "X-Content-Type-Options",
+        "nosniff",
     )
+
     response.headers.setdefault(
-        "X-Frame-Options", "DENY"
+        "X-Frame-Options",
+        "DENY",
     )
+
     response.headers.setdefault(
-        "Referrer-Policy", "strict-origin-when-cross-origin"
+        "Referrer-Policy",
+        "strict-origin-when-cross-origin",
     )
+
     response.headers.setdefault(
         "Permissions-Policy",
-        "camera=(), microphone=(), geolocation=()"
+        "camera=(), microphone=(), geolocation=()",
     )
 
     return response
@@ -946,10 +1089,150 @@ def security_headers(response):
 
 @app.context_processor
 def globals_for_templates():
+
     return {
         "divisions": DIVISIONS,
         "now_year": datetime.datetime.now().year,
     }
+
+
+# ============================================================
+# CONTENT MANAGEMENT HELPERS
+# ============================================================
+
+def slugify(value):
+
+    value = re.sub(
+        r"[^a-z0-9]+",
+        "-",
+        value.lower(),
+    ).strip("-")
+
+    return value[:80] or secrets.token_hex(4)
+
+
+def content_rows(kind, published_only=False):
+
+    sql = """
+        SELECT *
+        FROM site_content
+        WHERE content_type = %s
+    """
+
+    params = [kind]
+
+    if published_only:
+        sql += " AND published = TRUE"
+
+    sql += " ORDER BY sort_order, id"
+
+    rows = get_db().execute(
+        sql,
+        params,
+    ).fetchall()
+
+    result = {}
+
+    for row in rows:
+
+        try:
+
+            data = json.loads(row["data"])
+            data["title"] = row["title"]
+
+            result[row["slug"]] = data
+
+        except (ValueError, TypeError):
+
+            continue
+
+    return result
+
+
+def content_form_data(kind):
+
+    title = request.form.get(
+        "title",
+        "",
+    ).strip()[:160]
+
+    description = request.form.get(
+        "description",
+        "",
+    ).strip()[:3000]
+
+    department = request.form.get(
+        "department",
+        "AWADHYA",
+    ).strip()[:100]
+
+    slug = slugify(
+        request.form.get("slug", "") or title
+    )
+
+    status = request.form.get(
+        "status",
+        "In development",
+    ).strip()[:80]
+
+    if not title or not description:
+        return None, "Title and description are required."
+
+    if kind == "project":
+
+        data = {
+            "title": title,
+            "department": department,
+            "slug": slugify(
+                request.form.get(
+                    "department_slug",
+                    "",
+                )
+            ),
+            "status": status,
+            "status_key": slugify(status),
+            "description": description,
+            "overview": request.form.get(
+                "overview",
+                "",
+            ).strip()[:5000],
+            "highlights": [
+                item.strip()
+                for item in request.form.get(
+                    "highlights",
+                    "",
+                ).splitlines()
+                if item.strip()
+            ][:30],
+        }
+
+    elif kind == "service":
+
+        data = {
+            "title": title,
+            "department": department,
+            "slug": slugify(
+                request.form.get(
+                    "department_slug",
+                    "",
+                )
+            ),
+            "description": description,
+            "deliverables": [
+                item.strip()
+                for item in request.form.get(
+                    "deliverables",
+                    "",
+                ).splitlines()
+                if item.strip()
+            ][:30],
+        }
+
+    else:
+
+        return None, "Unsupported content type."
+
+    return (slug, title, data), None
 
 
 # ============================================================
@@ -968,48 +1251,50 @@ def about():
 
 @app.route("/departments")
 def departments():
+
     return render_template(
         "departments.html",
-        divisions=content_rows("department", True),
-    )
-
-
-@app.route("/<slug>")
-def division_page(slug):
-    division = content_rows("department", True).get(slug)
-
-    if not division:
-        return render_template("404.html"), 404
-
-    return render_template(
-        "division.html",
-        division=division,
-        slug=slug,
+        divisions=content_rows(
+            "department",
+            True,
+        ),
     )
 
 
 @app.route("/departments/<slug>")
 def legacy_division(slug):
+
     if slug not in DIVISIONS:
         return render_template("404.html"), 404
 
     return redirect(
-        url_for("division_page", slug=slug),
+        url_for(
+            "division_page",
+            slug=slug,
+        ),
         code=301,
     )
 
 
 @app.route("/projects")
 def projects():
+
     return render_template(
         "projects.html",
-        projects=content_rows("project", True),
+        projects=content_rows(
+            "project",
+            True,
+        ),
     )
 
 
 @app.route("/projects/<project_id>")
 def project_detail(project_id):
-    project = content_rows("project", True).get(project_id)
+
+    project = content_rows(
+        "project",
+        True,
+    ).get(project_id)
 
     if not project:
         return render_template("404.html"), 404
@@ -1023,15 +1308,23 @@ def project_detail(project_id):
 
 @app.route("/services")
 def services():
+
     return render_template(
         "services.html",
-        services=content_rows("service", True),
+        services=content_rows(
+            "service",
+            True,
+        ),
     )
 
 
 @app.route("/services/<service_id>")
 def service_detail(service_id):
-    service = content_rows("service", True).get(service_id)
+
+    service = content_rows(
+        "service",
+        True,
+    ).get(service_id)
 
     if not service:
         return render_template("404.html"), 404
@@ -1043,22 +1336,43 @@ def service_detail(service_id):
     )
 
 
+@app.route("/<slug>")
+def division_page(slug):
+
+    division = content_rows(
+        "department",
+        True,
+    ).get(slug)
+
+    if not division:
+        return render_template("404.html"), 404
+
+    return render_template(
+        "division.html",
+        division=division,
+        slug=slug,
+    )
+
+
 # ============================================================
 # CAREERS
 # ============================================================
 
 @app.route("/careers", methods=["GET"])
 def careers():
-    db = get_db()
 
-    rows = db.execute("""
+    rows = get_db().execute("""
         SELECT *
         FROM job_listings
         WHERE status = %s
         ORDER BY id DESC
     """, ("Published",)).fetchall()
 
-    current_opportunities = [dict(row) for row in rows]
+    current_opportunities = [
+        dict(row)
+        for row in rows
+    ]
+
     upcoming_opportunities = []
 
     return render_template(
@@ -1070,20 +1384,44 @@ def careers():
 
 @app.route("/careers/apply", methods=["POST"])
 def career_apply():
-    name = request.form.get("name", "").strip()
-    email = request.form.get("email", "").strip()
-    role = request.form.get("role", "").strip()
-    message = request.form.get("message", "").strip()
 
-    if request.form.get("website", "").strip():
+    name = request.form.get(
+        "name",
+        "",
+    ).strip()
+
+    email = request.form.get(
+        "email",
+        "",
+    ).strip()
+
+    role = request.form.get(
+        "role",
+        "",
+    ).strip()
+
+    message = request.form.get(
+        "message",
+        "",
+    ).strip()
+
+    if request.form.get(
+        "website",
+        "",
+    ).strip():
+
         flash("Thank you.", "success")
-        return redirect(url_for("careers"))
+
+        return redirect(
+            url_for("careers")
+        )
 
     if (
         not all([name, email, role, message])
         or "@" not in email
         or "." not in email.rsplit("@", 1)[-1]
     ):
+
         flash(
             "Please complete all fields with a valid email address.",
             "error",
@@ -1095,19 +1433,31 @@ def career_apply():
         or len(role) > 150
         or len(message) > 5000
     ):
+
         flash(
             "One or more fields exceed the allowed length.",
             "error",
         )
 
     else:
+
         db = get_db()
-        career_subject = "Career interest: " + role
+
+        career_subject = (
+            "Career interest: " + role
+        )
 
         try:
+
             db.execute("""
                 INSERT INTO inquiries
-                (name, email, subject, message, division)
+                (
+                    name,
+                    email,
+                    subject,
+                    message,
+                    division
+                )
                 VALUES (%s, %s, %s, %s, %s)
             """, (
                 name,
@@ -1120,15 +1470,21 @@ def career_apply():
             db.commit()
 
         except Exception:
+
             db.rollback()
+
             app.logger.exception(
                 "Unable to save career submission."
             )
+
             flash(
                 "We could not submit your application. Please try again.",
                 "error",
             )
-            return redirect(url_for("careers"))
+
+            return redirect(
+                url_for("careers")
+            )
 
         notify_new_submission(
             name,
@@ -1142,9 +1498,14 @@ def career_apply():
             "Your career interest has been submitted. Thank you.",
             "success",
         )
-        return redirect(url_for("careers"))
 
-    return redirect(url_for("careers"))
+        return redirect(
+            url_for("careers")
+        )
+
+    return redirect(
+        url_for("careers")
+    )
 
 
 # ============================================================
@@ -1289,6 +1650,7 @@ POLICIES = {
 
 @app.route("/policies/<policy_slug>")
 def policy_page(policy_slug):
+
     policy = POLICIES.get(policy_slug)
 
     if not policy:
@@ -1305,24 +1667,51 @@ def policy_page(policy_slug):
 # CONTACT FORM
 # ============================================================
 
-@app.route("/contact", methods=["GET", "POST"])
+@app.route(
+    "/contact",
+    methods=["GET", "POST"],
+)
 def contact():
 
     if request.method == "POST":
 
-        if request.form.get("website", "").strip():
+        if request.form.get(
+            "website",
+            "",
+        ).strip():
+
             flash(
                 "Thank you. Your message has been received.",
                 "success",
             )
-            return redirect(url_for("contact"))
 
-        name = request.form.get("name", "").strip()
-        email = request.form.get("email", "").strip()
-        subject = request.form.get("subject", "").strip()
-        message = request.form.get("message", "").strip()
+            return redirect(
+                url_for("contact")
+            )
+
+        name = request.form.get(
+            "name",
+            "",
+        ).strip()
+
+        email = request.form.get(
+            "email",
+            "",
+        ).strip()
+
+        subject = request.form.get(
+            "subject",
+            "",
+        ).strip()
+
+        message = request.form.get(
+            "message",
+            "",
+        ).strip()
+
         division = request.form.get(
-            "division", "AWADHYA"
+            "division",
+            "AWADHYA",
         ).strip()
 
         if (
@@ -1330,6 +1719,7 @@ def contact():
             or "@" not in email
             or "." not in email.rsplit("@", 1)[-1]
         ):
+
             flash(
                 "Please provide valid details in all required fields.",
                 "error",
@@ -1341,18 +1731,27 @@ def contact():
             or len(subject) > 150
             or len(message) > 5000
         ):
+
             flash(
                 "One or more fields exceed the allowed length.",
                 "error",
             )
 
         else:
+
             db = get_db()
 
             try:
+
                 db.execute("""
                     INSERT INTO inquiries
-                    (name, email, subject, message, division)
+                    (
+                        name,
+                        email,
+                        subject,
+                        message,
+                        division
+                    )
                     VALUES (%s, %s, %s, %s, %s)
                 """, (
                     name,
@@ -1365,15 +1764,21 @@ def contact():
                 db.commit()
 
             except Exception:
+
                 db.rollback()
+
                 app.logger.exception(
                     "Unable to save contact enquiry."
                 )
+
                 flash(
                     "We could not submit your message. Please try again.",
                     "error",
                 )
-                return redirect(url_for("contact"))
+
+                return redirect(
+                    url_for("contact")
+                )
 
             # Email failure does not undo the saved enquiry.
             notify_new_submission(
@@ -1390,7 +1795,9 @@ def contact():
                 "success",
             )
 
-            return redirect(url_for("contact"))
+            return redirect(
+                url_for("contact")
+            )
 
     return render_template("contact.html")
 
@@ -1399,33 +1806,60 @@ def contact():
 # ADMIN LOGIN
 # ============================================================
 
-@app.route("/admin/login", methods=["GET", "POST"])
+@app.route(
+    "/admin/login",
+    methods=["GET", "POST"],
+)
 def admin_login():
 
     if session.get("awadhya_admin"):
-        return redirect(url_for("admin_dashboard"))
+
+        return redirect(
+            url_for("admin_dashboard")
+        )
 
     if request.method == "POST":
 
-        username = request.form.get("username", "").strip()
-        password = request.form.get("password", "")
+        username = request.form.get(
+            "username",
+            "",
+        ).strip()
 
-        if valid_admin_credentials(username, password):
+        password = request.form.get(
+            "password",
+            "",
+        )
+
+        if valid_admin_credentials(
+            username,
+            password,
+        ):
 
             session.clear()
+
             session["awadhya_admin"] = True
             session["awadhya_admin_user"] = username
+
             session.permanent = True
 
-            flash("Signed in successfully.", "success")
+            flash(
+                "Signed in successfully.",
+                "success",
+            )
 
-            next_url = request.args.get("next", "")
+            next_url = request.args.get(
+                "next",
+                "",
+            )
 
             if (
                 not next_url.startswith("/")
                 or next_url.startswith("//")
             ):
-                next_url = url_for("admin_dashboard")
+
+                next_url = url_for(
+                    "admin_dashboard"
+                )
 
             return redirect(next_url)
 
@@ -1435,18 +1869,28 @@ def admin_login():
             "error",
         )
 
-    return render_template("admin_login.html")
+    return render_template(
+        "admin_login.html"
+    )
 
 
-@app.route("/admin/logout", methods=["POST"])
+@app.route(
+    "/admin/logout",
+    methods=["POST"],
+)
 @admin_required
 def admin_logout():
 
     session.clear()
 
-    flash("You have been signed out.", "success")
+    flash(
+        "You have been signed out.",
+        "success",
+    )
 
-    return redirect(url_for("admin_login"))
+    return redirect(
+        url_for("admin_login")
+    )
 
 
 # ============================================================
@@ -1460,20 +1904,43 @@ def admin_dashboard():
 
     db = get_db()
 
-    kind = request.args.get("kind", "all")
-    status = request.args.get("status", "all")
-    search = request.args.get("q", "").strip()[:100]
+    kind = request.args.get(
+        "kind",
+        "all",
+    )
+
+    status = request.args.get(
+        "status",
+        "all",
+    )
+
+    search = request.args.get(
+        "q",
+        "",
+    ).strip()[:100]
 
     clauses = []
     params = []
 
     if kind == "career":
-        clauses.append("subject LIKE %s")
-        params.append("Career interest:%")
+
+        clauses.append(
+            "subject LIKE %s"
+        )
+
+        params.append(
+            "Career interest:%"
+        )
 
     elif kind == "contact":
-        clauses.append("subject NOT LIKE %s")
-        params.append("Career interest:%")
+
+        clauses.append(
+            "subject NOT LIKE %s"
+        )
+
+        params.append(
+            "Career interest:%"
+        )
 
     if status in (
         "New",
@@ -1481,10 +1948,15 @@ def admin_dashboard():
         "Responded",
         "Archived",
     ):
-        clauses.append("status = %s")
+
+        clauses.append(
+            "status = %s"
+        )
+
         params.append(status)
 
     if search:
+
         clauses.append("""
             (
                 name ILIKE %s
@@ -1495,11 +1967,18 @@ def admin_dashboard():
         """)
 
         search_pattern = f"%{search}%"
-        params.extend([search_pattern] * 4)
+
+        params.extend([
+            search_pattern,
+            search_pattern,
+            search_pattern,
+            search_pattern,
+        ])
 
     where = (
         " WHERE " + " AND ".join(clauses)
-        if clauses else ""
+        if clauses
+        else ""
     )
 
     rows = db.execute(
@@ -1514,12 +1993,17 @@ def admin_dashboard():
     ).fetchall()
 
     counts = {
+
         "all": db.execute(
             "SELECT COUNT(*) AS total FROM inquiries"
         ).fetchone()["total"],
 
         "new": db.execute(
-            "SELECT COUNT(*) AS total FROM inquiries WHERE status = %s",
+            """
+            SELECT COUNT(*) AS total
+            FROM inquiries
+            WHERE status = %s
+            """,
             ("New",),
         ).fetchone()["total"],
 
@@ -1559,7 +2043,10 @@ def admin_dashboard():
 @admin_required
 def admin_update_inquiry_status(inquiry_id):
 
-    new_status = request.form.get("status", "")
+    new_status = request.form.get(
+        "status",
+        "",
+    )
 
     if new_status not in (
         "New",
@@ -1572,8 +2059,15 @@ def admin_update_inquiry_status(inquiry_id):
     db = get_db()
 
     cur = db.execute(
-        "UPDATE inquiries SET status = %s WHERE id = %s",
-        (new_status, inquiry_id),
+        """
+        UPDATE inquiries
+        SET status = %s
+        WHERE id = %s
+        """,
+        (
+            new_status,
+            inquiry_id,
+        ),
     )
 
     db.commit()
@@ -1581,14 +2075,26 @@ def admin_update_inquiry_status(inquiry_id):
     if cur.rowcount == 0:
         abort(404)
 
-    flash("Enquiry status updated.", "success")
+    flash(
+        "Enquiry status updated.",
+        "success",
+    )
 
     return redirect(
         url_for(
             "admin_dashboard",
-            kind=request.form.get("kind", "all"),
-            status=request.form.get("filter_status", "all"),
-            q=request.form.get("q", ""),
+            kind=request.form.get(
+                "kind",
+                "all",
+            ),
+            status=request.form.get(
+                "filter_status",
+                "all",
+            ),
+            q=request.form.get(
+                "q",
+                "",
+            ),
         )
     )
 
@@ -1603,7 +2109,10 @@ def admin_delete_inquiry(inquiry_id):
     db = get_db()
 
     cur = db.execute(
-        "DELETE FROM inquiries WHERE id = %s",
+        """
+        DELETE FROM inquiries
+        WHERE id = %s
+        """,
         (inquiry_id,),
     )
 
@@ -1612,9 +2121,14 @@ def admin_delete_inquiry(inquiry_id):
     if cur.rowcount == 0:
         abort(404)
 
-    flash("Enquiry deleted.", "success")
+    flash(
+        "Enquiry deleted.",
+        "success",
+    )
 
-    return redirect(url_for("admin_dashboard"))
+    return redirect(
+        url_for("admin_dashboard")
+    )
 
 
 @app.route("/admin/export.csv")
@@ -1623,13 +2137,20 @@ def admin_export_csv():
 
     rows = get_db().execute("""
         SELECT
-            id, name, email, subject, message,
-            division, status, created_at
+            id,
+            name,
+            email,
+            subject,
+            message,
+            division,
+            status,
+            created_at
         FROM inquiries
         ORDER BY created_at DESC
     """).fetchall()
 
     output = io.StringIO()
+
     writer = csv.writer(output)
 
     writer.writerow([
@@ -1644,6 +2165,7 @@ def admin_export_csv():
     ])
 
     for row in rows:
+
         writer.writerow([
             row[key]
             for key in (
@@ -1666,124 +2188,6 @@ def admin_export_csv():
                 "attachment; filename=awadhya-enquiries.csv"
         },
     )
-
-
-# ============================================================
-# CONTENT MANAGEMENT HELPERS
-# ============================================================
-
-def slugify(value):
-    value = re.sub(
-        r"[^a-z0-9]+",
-        "-",
-        value.lower(),
-    ).strip("-")
-
-    return value[:80] or secrets.token_hex(4)
-
-
-def content_rows(kind, published_only=False):
-
-    sql = """
-        SELECT *
-        FROM site_content
-        WHERE content_type = %s
-    """
-
-    params = [kind]
-
-    if published_only:
-        sql += " AND published = TRUE"
-
-    sql += " ORDER BY sort_order, id"
-
-    rows = get_db().execute(sql, params).fetchall()
-
-    result = {}
-
-    for row in rows:
-
-        try:
-            data = json.loads(row["data"])
-            data["title"] = row["title"]
-            result[row["slug"]] = data
-
-        except (ValueError, TypeError):
-            continue
-
-    return result
-
-
-def content_form_data(kind):
-
-    title = request.form.get(
-        "title", ""
-    ).strip()[:160]
-
-    description = request.form.get(
-        "description", ""
-    ).strip()[:3000]
-
-    department = request.form.get(
-        "department", "AWADHYA"
-    ).strip()[:100]
-
-    slug = slugify(
-        request.form.get("slug", "") or title
-    )
-
-    status = request.form.get(
-        "status", "In development"
-    ).strip()[:80]
-
-    if not title or not description:
-        return None, "Title and description are required."
-
-    if kind == "project":
-
-        data = {
-            "title": title,
-            "department": department,
-            "slug": slugify(
-                request.form.get("department_slug", "")
-            ),
-            "status": status,
-            "status_key": slugify(status),
-            "description": description,
-            "overview": request.form.get(
-                "overview", ""
-            ).strip()[:5000],
-            "highlights": [
-                item.strip()
-                for item in request.form.get(
-                    "highlights", ""
-                ).splitlines()
-                if item.strip()
-            ][:30],
-        }
-
-    elif kind == "service":
-
-        data = {
-            "title": title,
-            "department": department,
-            "slug": slugify(
-                request.form.get("department_slug", "")
-            ),
-            "description": description,
-            "deliverables": [
-                item.strip()
-                for item in request.form.get(
-                    "deliverables", ""
-                ).splitlines()
-                if item.strip()
-            ][:30],
-        }
-
-    else:
-        return None, "Unsupported content type."
-
-    return (slug, title, data), None
 
 
 # ============================================================
@@ -1827,7 +2231,10 @@ def admin_manage(kind):
 @admin_required
 def admin_content_edit(kind, slug=None):
 
-    if kind not in ("project", "service"):
+    if kind not in (
+        "project",
+        "service",
+    ):
         abort(404)
 
     db = get_db()
@@ -1835,25 +2242,39 @@ def admin_content_edit(kind, slug=None):
     existing = None
 
     if slug:
+
         existing = db.execute("""
             SELECT *
             FROM site_content
-            WHERE content_type = %s AND slug = %s
-        """, (kind, slug)).fetchone()
+            WHERE content_type = %s
+            AND slug = %s
+        """, (
+            kind,
+            slug,
+        )).fetchone()
 
     if slug and not existing:
         abort(404)
 
-    data = json.loads(existing["data"]) if existing else {}
+    data = (
+        json.loads(existing["data"])
+        if existing
+        else {}
+    )
 
     if request.method == "POST":
 
         payload, error = content_form_data(kind)
 
         if error:
-            flash(error, "error")
+
+            flash(
+                error,
+                "error",
+            )
 
         else:
+
             new_slug, title, obj = payload
 
             if existing and new_slug != slug:
@@ -1861,10 +2282,15 @@ def admin_content_edit(kind, slug=None):
                 clash = db.execute("""
                     SELECT id
                     FROM site_content
-                    WHERE content_type = %s AND slug = %s
-                """, (kind, new_slug)).fetchone()
+                    WHERE content_type = %s
+                    AND slug = %s
+                """, (
+                    kind,
+                    new_slug,
+                )).fetchone()
 
                 if clash:
+
                     flash(
                         "That URL slug is already in use.",
                         "error",
@@ -1876,11 +2302,13 @@ def admin_content_edit(kind, slug=None):
                         item=data,
                         editing=bool(existing),
                         content_slug=slug or "",
+                        published=bool(existing["published"]),
                     )
 
                 db.execute("""
                     UPDATE site_content
-                    SET slug = %s,
+                    SET
+                        slug = %s,
                         title = %s,
                         data = %s,
                         published = %s
@@ -1897,7 +2325,8 @@ def admin_content_edit(kind, slug=None):
 
                 db.execute("""
                     UPDATE site_content
-                    SET title = %s,
+                    SET
+                        title = %s,
                         data = %s,
                         published = %s
                     WHERE id = %s
@@ -1912,7 +2341,13 @@ def admin_content_edit(kind, slug=None):
 
                 db.execute("""
                     INSERT INTO site_content
-                    (content_type, slug, title, data, published)
+                    (
+                        content_type,
+                        slug,
+                        title,
+                        data,
+                        published
+                    )
                     VALUES (%s, %s, %s, %s, %s)
                 """, (
                     kind,
@@ -1924,10 +2359,16 @@ def admin_content_edit(kind, slug=None):
 
             db.commit()
 
-            flash(kind.title() + " saved.", "success")
+            flash(
+                kind.title() + " saved.",
+                "success",
+            )
 
             return redirect(
-                url_for("admin_manage", kind=kind)
+                url_for(
+                    "admin_manage",
+                    kind=kind,
+                )
             )
 
         data = request.form.to_dict()
@@ -1938,7 +2379,11 @@ def admin_content_edit(kind, slug=None):
         item=data,
         editing=bool(existing),
         content_slug=slug or "",
-        published=bool(existing["published"]) if existing else False,
+        published=(
+            bool(existing["published"])
+            if existing
+            else False
+        ),
     )
 
 
@@ -1960,18 +2405,28 @@ def admin_content_delete(kind, slug):
 
     cur = db.execute("""
         DELETE FROM site_content
-        WHERE content_type = %s AND slug = %s
-    """, (kind, slug))
+        WHERE content_type = %s
+        AND slug = %s
+    """, (
+        kind,
+        slug,
+    ))
 
     db.commit()
 
     if not cur.rowcount:
         abort(404)
 
-    flash(kind.title() + " deleted.", "success")
+    flash(
+        kind.title() + " deleted.",
+        "success",
+    )
 
     return redirect(
-        url_for("admin_manage", kind=kind)
+        url_for(
+            "admin_manage",
+            kind=kind,
+        )
     )
 
 
@@ -1994,8 +2449,12 @@ def admin_content_visibility(kind, slug):
     row = db.execute("""
         SELECT published
         FROM site_content
-        WHERE content_type = %s AND slug = %s
-    """, (kind, slug)).fetchone()
+        WHERE content_type = %s
+        AND slug = %s
+    """, (
+        kind,
+        slug,
+    )).fetchone()
 
     if not row:
         abort(404)
@@ -2003,7 +2462,8 @@ def admin_content_visibility(kind, slug):
     db.execute("""
         UPDATE site_content
         SET published = %s
-        WHERE content_type = %s AND slug = %s
+        WHERE content_type = %s
+        AND slug = %s
     """, (
         not row["published"],
         kind,
@@ -2012,10 +2472,16 @@ def admin_content_visibility(kind, slug):
 
     db.commit()
 
-    flash("Publication status updated.", "success")
+    flash(
+        "Publication status updated.",
+        "success",
+    )
 
     return redirect(
-        url_for("admin_manage", kind=kind)
+        url_for(
+            "admin_manage",
+            kind=kind,
+        )
     )
 
 
@@ -2051,51 +2517,26 @@ def admin_jobs():
 def admin_job_edit(job_id=None):
 
     db = get_db()
-
     job = None
 
-    if job_id:
+    if job_id is not None:
+
         job = db.execute("""
             SELECT *
             FROM job_listings
             WHERE id = %s
         """, (job_id,)).fetchone()
 
-    if job_id and not job:
-        abort(404)
+        if not job:
+            abort(404)
 
     if request.method == "POST":
 
-        
-@app.route(
-    "/admin/jobs/new",
-    methods=["GET", "POST"],
-)
-@app.route(
-    "/admin/jobs/<int:job_id>/edit",
-    methods=["GET", "POST"],
-)
-@admin_required
-def admin_job_edit(job_id=None):
-
-    db = get_db()
-
-    job = None
-
-    if job_id:
-        job = db.execute("""
-            SELECT *
-            FROM job_listings
-            WHERE id = %s
-        """, (job_id,)).fetchone()
-
-    if job_id and not job:
-        abort(404)
-
-    if request.method == "POST":
-
-        fields = [
-            request.form.get(key, "").strip()
+        fields = {
+            key: request.form.get(
+                key,
+                "",
+            ).strip()
             for key in (
                 "title",
                 "team",
@@ -2107,150 +2548,128 @@ def admin_job_edit(job_id=None):
                 "deadline",
                 "status",
             )
-        ]
+        }
 
-        (
-            title,
-            team,
-            duration,
-            job_type,
-            location,
-            description,
-            requirements,
-            deadline,
-            status,
-        ) = fields
+        title = fields["title"]
+        team = fields["team"]
+        duration = fields["duration"]
+        job_type = fields["job_type"]
+        location = fields["location"] or "Remote / India"
+        description = fields["description"]
+        requirements = fields["requirements"]
+        deadline = fields["deadline"]
+        status = fields["status"]
 
         if (
             not title
             or not team
             or not job_type
             or not description
-            or status not in ("Draft", "Published", "Closed")
+            or status not in (
+                "Draft",
+                "Published",
+                "Closed",
+            )
         ):
+
             flash(
                 "Complete the required fields and choose a valid status.",
                 "error",
             )
 
-        elif job:
-
-            db.execute("""
-                UPDATE job_listings
-                SET title = %s,
-                    team = %s,
-                    duration = %s,
-                    job_type = %s,
-                    location = %s,
-                    description = %s,
-                    requirements = %s,
-                    deadline = %s,
-                    status = %s
-                WHERE id = %s
-            """, (*fields, job_id))
-
-            db.commit()
-
-            flash("Job listing updated.", "success")
-
-            return redirect(url_for("admin_jobs"))
-
         else:
 
-            db.execute("""
-                INSERT INTO job_listings
-                (
-                    title,
-                    team,
-                    duration,
-                    job_type,
-                    location,
-                    description,
-                    requirements,
-                    deadline,
-                    status
+            try:
+
+                if job:
+
+                    db.execute("""
+                        UPDATE job_listings
+                        SET
+                            title = %s,
+                            team = %s,
+                            duration = %s,
+                            job_type = %s,
+                            location = %s,
+                            description = %s,
+                            requirements = %s,
+                            deadline = %s,
+                            status = %s
+                        WHERE id = %s
+                    """, (
+                        title,
+                        team,
+                        duration,
+                        job_type,
+                        location,
+                        description,
+                        requirements,
+                        deadline,
+                        status,
+                        job_id,
+                    ))
+
+                    success_message = (
+                        "Job listing updated successfully."
+                    )
+
+                else:
+
+                    db.execute("""
+                        INSERT INTO job_listings (
+                            title,
+                            team,
+                            duration,
+                            job_type,
+                            location,
+                            description,
+                            requirements,
+                            deadline,
+                            status
+                        )
+                        VALUES (
+                            %s, %s, %s, %s, %s,
+                            %s, %s, %s, %s
+                        )
+                    """, (
+                        title,
+                        team,
+                        duration,
+                        job_type,
+                        location,
+                        description,
+                        requirements,
+                        deadline,
+                        status,
+                    ))
+
+                    success_message = (
+                        "Job listing created successfully."
+                    )
+
+                db.commit()
+
+                flash(
+                    success_message,
+                    "success",
                 )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """, fields)
 
-            db.commit()
-
-            flash("Job listing created.", "success")
-
-            return redirect(url_for("admin_jobs"))
-
-    return render_template(
-        "admin_job_form.html",
-        job=job,
-    )
-
-
-        (
-            title,
-            team,
-            job_type,
-            location,
-            description,
-            requirements,
-            deadline,
-            status,
-        ) = fields
-
-        if (
-            not title
-            or not team
-            or not job_type
-            or not description
-            or status not in ("Draft", "Published", "Closed")
-        ):
-            flash(
-                "Complete the required fields and choose a valid status.",
-                "error",
-            )
-
-        elif job:
-
-            db.execute("""
-                UPDATE job_listings
-                SET title = %s,
-                    team = %s,
-                    job_type = %s,
-                    location = %s,
-                    description = %s,
-                    requirements = %s,
-                    deadline = %s,
-                    status = %s
-                WHERE id = %s
-            """, (*fields, job_id))
-
-            db.commit()
-
-            flash("Job listing updated.", "success")
-
-            return redirect(url_for("admin_jobs"))
-
-        else:
-
-            db.execute("""
-                INSERT INTO job_listings
-                (
-                    title,
-                    team,
-                    job_type,
-                    location,
-                    description,
-                    requirements,
-                    deadline,
-                    status
+                return redirect(
+                    url_for("admin_jobs")
                 )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-            """, fields)
 
-            db.commit()
+            except Exception:
 
-            flash("Job listing created.", "success")
+                db.rollback()
 
-            return redirect(url_for("admin_jobs"))
+                app.logger.exception(
+                    "Unable to save job listing."
+                )
+
+                flash(
+                    "Unable to save the job listing. Please try again.",
+                    "error",
+                )
 
     return render_template(
         "admin_job_form.html",
@@ -2267,19 +2686,42 @@ def admin_job_delete(job_id):
 
     db = get_db()
 
-    cur = db.execute(
-        "DELETE FROM job_listings WHERE id = %s",
-        (job_id,),
+    try:
+
+        cur = db.execute(
+            """
+            DELETE FROM job_listings
+            WHERE id = %s
+            """,
+            (job_id,),
+        )
+
+        db.commit()
+
+        if not cur.rowcount:
+            abort(404)
+
+        flash(
+            "Job listing deleted successfully.",
+            "success",
+        )
+
+    except Exception:
+
+        db.rollback()
+
+        app.logger.exception(
+            "Unable to delete job listing."
+        )
+
+        flash(
+            "Unable to delete the job listing.",
+            "error",
+        )
+
+    return redirect(
+        url_for("admin_jobs")
     )
-
-    db.commit()
-
-    if not cur.rowcount:
-        abort(404)
-
-    flash("Job listing deleted.", "success")
-
-    return redirect(url_for("admin_jobs"))
 
 
 # ============================================================
@@ -2310,26 +2752,32 @@ def admin_department_edit(slug):
     if request.method == "POST":
 
         data.update({
+
             "name": request.form.get(
-                "name", ""
+                "name",
+                "",
             ).strip()[:160],
 
             "eyebrow": request.form.get(
-                "eyebrow", ""
+                "eyebrow",
+                "",
             ).strip()[:100],
 
             "tagline": request.form.get(
-                "tagline", ""
+                "tagline",
+                "",
             ).strip()[:250],
 
             "summary": request.form.get(
-                "summary", ""
+                "summary",
+                "",
             ).strip()[:2000],
 
             "capabilities": [
                 item.strip()
                 for item in request.form.get(
-                    "capabilities", ""
+                    "capabilities",
+                    "",
                 ).splitlines()
                 if item.strip()
             ][:40],
@@ -2341,7 +2789,8 @@ def admin_department_edit(slug):
                     "desc": "",
                 }
                 for item in request.form.get(
-                    "products", ""
+                    "products",
+                    "",
                 ).splitlines()
                 if item.strip()
             ][:30],
@@ -2349,7 +2798,8 @@ def admin_department_edit(slug):
             "services": [
                 item.strip()
                 for item in request.form.get(
-                    "services", ""
+                    "services",
+                    "",
                 ).splitlines()
                 if item.strip()
             ][:40],
@@ -2357,7 +2807,8 @@ def admin_department_edit(slug):
             "ongoing": [
                 item.strip()
                 for item in request.form.get(
-                    "ongoing", ""
+                    "ongoing",
+                    "",
                 ).splitlines()
                 if item.strip()
             ][:30],
@@ -2365,7 +2816,8 @@ def admin_department_edit(slug):
             "upcoming": [
                 item.strip()
                 for item in request.form.get(
-                    "upcoming", ""
+                    "upcoming",
+                    "",
                 ).splitlines()
                 if item.strip()
             ][:30],
@@ -2373,13 +2825,18 @@ def admin_department_edit(slug):
             "completed": [
                 item.strip()
                 for item in request.form.get(
-                    "completed", ""
+                    "completed",
+                    "",
                 ).splitlines()
                 if item.strip()
             ][:30],
         })
 
-        if not data["name"] or not data["summary"]:
+        if (
+            not data["name"]
+            or not data["summary"]
+        ):
+
             flash(
                 "Department name and summary are required.",
                 "error",
@@ -2389,7 +2846,9 @@ def admin_department_edit(slug):
 
             db.execute("""
                 UPDATE site_content
-                SET title = %s, data = %s
+                SET
+                    title = %s,
+                    data = %s
                 WHERE content_type = 'department'
                 AND slug = %s
             """, (
@@ -2400,10 +2859,16 @@ def admin_department_edit(slug):
 
             db.commit()
 
-            flash("Department updated.", "success")
+            flash(
+                "Department updated.",
+                "success",
+            )
 
             return redirect(
-                url_for("admin_manage", kind="department")
+                url_for(
+                    "admin_manage",
+                    kind="department",
+                )
             )
 
     return render_template(
@@ -2445,7 +2910,10 @@ def sitemap():
     ]
 
     for page in pages:
-        location = escape(f"https://awadhya.com{page}")
+
+        location = escape(
+            f"https://awadhya.com{page}"
+        )
 
         xml.append(
             "<url>"
@@ -2461,14 +2929,7 @@ def sitemap():
         mimetype="application/xml",
     )
 
-# ============================================================
-# Job
-# ============================================================
-@app.route("/admin/jobs/new", methods=["GET", "POST"])
-@app.route("/admin/jobs/<int:job_id>/edit", methods=["GET", "POST"])
-@admin_required
-def admin_job_edit(job_id=None):
-    # Function code goes here
+
 # ============================================================
 # ROBOTS.TXT
 # ============================================================
@@ -2496,9 +2957,12 @@ Sitemap: https://awadhya.com/sitemap.xml
 def health():
 
     try:
+
         db = get_db()
 
-        db.execute("SELECT 1").fetchone()
+        db.execute(
+            "SELECT 1"
+        ).fetchone()
 
         return {
             "status": "ok",
@@ -2507,7 +2971,10 @@ def health():
         }
 
     except Exception:
-        app.logger.exception("Health check database failure.")
+
+        app.logger.exception(
+            "Health check database failure."
+        )
 
         return {
             "status": "error",
@@ -2528,7 +2995,9 @@ def too_large(error):
         "error",
     )
 
-    return redirect(url_for("contact"))
+    return redirect(
+        url_for("contact")
+    )
 
 
 # ============================================================
@@ -2539,6 +3008,8 @@ if __name__ == "__main__":
 
     app.run(
         host="0.0.0.0",
-        port=int(os.environ.get("PORT", 10000)),
+        port=int(
+            os.environ.get("PORT", 10000)
+        ),
         debug=False,
     )
