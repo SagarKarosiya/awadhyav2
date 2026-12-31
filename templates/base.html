@@ -5,6 +5,69 @@
 <meta name="theme-color" content="#f7fbff">
 <meta name="description" content="{% block description %}AWADHYA™ — independent technology, intelligence, security, software and interactive experiences.{% endblock %}">
 <title>{% block title %}AWADHYA™ — Technology. Intelligence. Imagination.{% endblock %}</title>
+  <!-- SEO File-->
+<!-- AWADHYA Structured Data: Organization + Website -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://awadhya.com/#organization",
+      "name": "AWADHYA",
+      "url": "https://awadhya.com/",
+      "description": "Independent technology and creative studio focused on artificial intelligence, cybersecurity, custom software development and interactive experiences.",
+      "founder": {
+        "@type": "Person",
+        "name": "Sagar Karosiya"
+      },
+      "address": {
+        "@type": "PostalAddress",
+        "addressLocality": "Gwalior",
+        "addressRegion": "Madhya Pradesh",
+        "addressCountry": "IN"
+      },
+      "sameAs": [
+        "https://www.linkedin.com/company/awadhya"
+      ],
+      "department": [
+        {
+          "@type": "Organization",
+          "name": "AWADHYA Intelligence",
+          "url": "https://awadhya.com/intelligence"
+        },
+        {
+          "@type": "Organization",
+          "name": "AWADHYA Security",
+          "url": "https://awadhya.com/security"
+        },
+        {
+          "@type": "Organization",
+          "name": "AWADHYA Interactive",
+          "url": "https://awadhya.com/interactive"
+        },
+        {
+          "@type": "Organization",
+          "name": "AWADHYA Custom Software",
+          "url": "https://awadhya.com/custom-software"
+        }
+      ]
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://awadhya.com/#website",
+      "url": "https://awadhya.com/",
+      "name": "AWADHYA",
+      "publisher": {
+        "@id": "https://awadhya.com/#organization"
+      },
+      "inLanguage": "en-IN"
+    }
+  ]
+}
+</script>
+<!-- End AWADHYA Structured Data -->
+
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static',filename='css/style.css') }}">{% block head %}{% endblock %}
