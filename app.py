@@ -585,7 +585,7 @@ from flask import Response, request
 from datetime import date
 
 
-'''site map xml '''
+#'''site map xml '''
 
 @app.route("/sitemap.xml")
 def sitemap():
@@ -616,8 +616,18 @@ def sitemap():
 
     return Response(xml, mimetype="application/xml")    
   
-'''Sitemap xml'''
+# ''' Ends here  Sitemap xml'''
 
+
+# Robots.txt file 
+@app.route("/robots.txt")
+def robots():
+    content = """User-agent: *
+Allow: /
+
+Sitemap: https://awadhya.com/sitemap.xml
+"""
+    return Response(content, mimetype="text/plain")
 
 
 @app.route('/health')
