@@ -89,18 +89,19 @@
         </div>
 
 
-        <label>
-            Job Duration *
+        
+<label>
+    Duration
 
-            <input
-                type="text"
-                name="duration"
-                maxlength="100"
-                required
-                value="{{ job.duration if job and job.duration else '' }}"
-                placeholder="e.g. 3 Months, 6 Months, Permanent"
-            >
-        </label>
+    <input
+        type="text"
+        name="duration"
+        value="{{ job.duration if job else '' }}"
+        placeholder="e.g. 3 Months, 6 Months, Full-time"
+        required
+    >
+</label>
+
 
 
         <label>
