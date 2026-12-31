@@ -585,7 +585,8 @@ from flask import Response, request
 from datetime import date
 
 
-/// site map xml ///
+'''site map xml '''
+
 @app.route("/sitemap.xml")
 def sitemap():
     pages = [
@@ -613,7 +614,9 @@ def sitemap():
 
     xml += "</urlset>"
 
-    return Response(xml, mimetype="application/xml")       //Sitemap xml//
+    return Response(xml, mimetype="application/xml")    
+  
+'''Sitemap xml'''
 
 
 
