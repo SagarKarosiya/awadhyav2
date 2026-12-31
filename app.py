@@ -581,6 +581,41 @@ def admin_department_edit(slug):
             db.commit(); flash('Department updated.','success'); return redirect(url_for('admin_manage',kind='department'))
     return render_template('admin_department_form.html', slug=slug, item=data)
 
+from flask import Response, request
+from datetime import date
+
+
+/// site map xml ///
+@app.route("/sitemap.xml")
+def sitemap():
+    pages = [
+        "",
+        "/intelligence",
+        "/security",
+        "/interactive",
+        "/custom-software",
+        "/careers",
+        "/contact",
+        "/privacy-policy",
+        "/trademark",
+    ]
+
+    xml = '<?xml version="1.0" encoding="UTF-8"?>'
+    xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+
+    for page in pages:
+        xml += f"""
+        <url>
+            <loc>https://awadhya.com{page}</loc>
+            <lastmod>{date.today().isoformat()}</lastmod>
+        </url>
+        """
+
+    xml += "</urlset>"
+
+    return Response(xml, mimetype="application/xml")       //Sitemap xml//
+
+
 
 @app.route('/health')
 def health(): return {'status':'ok','service':'AWADHYA V5'}
